@@ -240,3 +240,113 @@ test("malformed backups do not create or replace a vault", async (t) => {
   assert.equal((await db.read()).metadata, undefined);
   assert.equal(vault.getSnapshot().status, "setup");
 });
+
+test("sticky notes are per-page, encrypted, and survive locking and reopening", async (t) => {
+  const { vault, db } = await fixture(t);
+  await vault.unlock(passphrase);
+  const id = await vault.create({ title: "Page with stickies" });
+  const otherId = await vault.create({ title: "Another page" });
+  const stickyId = await vault.addStickyNote({ id, x: 75, y: 90 });
+  await Promise.all([
+    vault.updateStickyNote({ id, stickyId, text: "Private sticky reminder" }),
+    vault.updateStickyNote({ id, stickyId, x: 125, y: 180 }),
+    vault.update({ id, content: "Main document text" }),
+  ]);
+  const snapshot = await db.read();
+  assert.ok(!JSON.stringify(snapshot).includes("Private sticky reminder"));
+  const material = await deriveKey(passphrase, snapshot.metadata.salt);
+  const record = snapshot.documents.find((document) => document.id === id);
+  const plaintext = decodeJson(await decrypt(material, record.payload, `document:${id}`));
+  assert.deepEqual(plaintext.stickyNotes, [{
+    id: stickyId, text: "Private sticky reminder", x: 125, y: 180,
+  }]);
+  await vault.lock();
+  const reopened = (await fixture(t, db)).vault;
+  await reopened.unlock(passphrase);
+  const page = reopened.getSnapshot().documents.find((document) => document._id === id);
+  assert.equal(page.content, "Main document text");
+  assert.deepEqual(page.stickyNotes, plaintext.stickyNotes);
+  assert.deepEqual(reopened.getSnapshot().documents.find((document) => document._id === otherId).stickyNotes, []);
+  await reopened.removeStickyNote({ id, stickyId });
+  await reopened.lock();
+  await reopened.unlock(passphrase);
+  assert.deepEqual(reopened.getSnapshot().documents.find((document) => document._id === id).stickyNotes, []);
+});
+
+test("concurrent sticky edits and additions do not overwrite each other", async (t) => {
+  const { vault } = await fixture(t);
+  await vault.unlock(passphrase);
+  const id = await vault.create({ title: "Concurrent stickies" });
+  const [first, second] = await Promise.all([
+    vault.addStickyNote({ id }), vault.addStickyNote({ id }),
+  ]);
+  await Promise.all([
+    vault.updateStickyNote({ id, stickyId: first, text: "First" }),
+    vault.updateStickyNote({ id, stickyId: second, text: "Second" }),
+    vault.updateStickyNote({ id, stickyId: first, x: 40 }),
+    vault.update({ id, title: "Updated title" }),
+  ]);
+  const page = vault.getSnapshot().documents[0];
+  assert.equal(page.title, "Updated title");
+  assert.equal(page.stickyNotes.length, 2);
+  assert.equal(page.stickyNotes[0].text, "First");
+  assert.equal(page.stickyNotes[0].x, 40);
+  assert.equal(page.stickyNotes[1].text, "Second");
+});
+
+test("sticky mutations reject invalid positions, wrong pages, and archived-page edits", async (t) => {
+  const { vault } = await fixture(t);
+  await vault.unlock(passphrase);
+  const id = await vault.create({ title: "Protected stickies" });
+  const otherId = await vault.create({ title: "Other" });
+  const stickyId = await vault.addStickyNote({ id });
+  for (const x of [-1, NaN, Infinity]) {
+    await assert.rejects(vault.updateStickyNote({ id, stickyId, x }));
+  }
+  await assert.rejects(vault.addStickyNote({ id, y: -20 }));
+  await assert.rejects(vault.updateStickyNote({ id: otherId, stickyId, text: "Wrong page" }), /no longer exists/);
+  await assert.rejects(vault.removeStickyNote({ id: otherId, stickyId }), /no longer exists/);
+  await vault.archive({ id });
+  await assert.rejects(vault.addStickyNote({ id }), /Restore this page/);
+  await assert.rejects(vault.updateStickyNote({ id, stickyId, text: "Archived" }), /Restore this page/);
+  await assert.rejects(vault.removeStickyNote({ id, stickyId }), /Restore this page/);
+  await vault.restore({ id });
+  assert.equal(vault.getSnapshot().documents.find((document) => document._id === id).stickyNotes.length, 1);
+  await vault.removeStickyNote({ id, stickyId });
+});
+
+test("legacy encrypted pages without sticky data still open and can add stickies", async (t) => {
+  const { vault, db } = await fixture(t);
+  await vault.unlock(passphrase);
+  const id = await vault.create({ title: "Legacy page" });
+  await vault.lock();
+  const snapshot = await db.read();
+  const key = await deriveKey(passphrase, snapshot.metadata.salt);
+  const legacy = decodeJson(await decrypt(key, snapshot.documents[0].payload, `document:${id}`));
+  delete legacy.stickyNotes;
+  await db.write({ documents: [{
+    id, payload: await encrypt(key, encodeJson(legacy), `document:${id}`),
+  }] });
+  await vault.unlock(passphrase);
+  assert.deepEqual(vault.getSnapshot().documents[0].stickyNotes, []);
+  const stickyId = await vault.addStickyNote({ id });
+  assert.equal(vault.getSnapshot().documents[0].stickyNotes[0].id, stickyId);
+  assert.equal(vault.getSnapshot().documents[0].title, "Legacy page");
+});
+
+test("encrypted backups include sticky text and positions", async (t) => {
+  const { vault } = await fixture(t);
+  await vault.unlock(passphrase);
+  const id = await vault.create({ title: "Backed up stickies" });
+  const stickyId = await vault.addStickyNote({ id, x: 240, y: 100 });
+  await vault.updateStickyNote({ id, stickyId, text: "Encrypted backup reminder" });
+  const backup = await vault.exportBackup();
+  assert.ok(!backup.includes("Encrypted backup reminder"));
+  await vault.lock();
+  const restored = (await fixture(t)).vault;
+  await restored.restoreBackup(backup);
+  await restored.unlock(passphrase);
+  assert.deepEqual(restored.getSnapshot().documents[0].stickyNotes, [{
+    id: stickyId, text: "Encrypted backup reminder", x: 240, y: 100,
+  }]);
+});

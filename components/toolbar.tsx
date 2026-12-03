@@ -3,7 +3,7 @@
 import type { LocalDocument } from "@/lib/local-vault";
 import { IconPicker } from "./icon-picker";
 import { Button } from "./ui/button";
-import { ImageIcon, Smile, X } from "lucide-react";
+import { ImageIcon, Smile, StickyNote, X } from "lucide-react";
 import { ElementRef, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import TextareaAutosize from "react-textarea-autosize";
@@ -15,12 +15,16 @@ import { AI_ENABLED } from "@/lib/features";
 interface ToolbarProps {
     onAIChange: (value: string) => void;
     initialData: LocalDocument;
+    onAddSticky: () => void;
+    isAddingSticky: boolean;
     preview?: boolean;
 }
 
 export const Toolbar = ({
     onAIChange,
     initialData,
+    onAddSticky,
+    isAddingSticky,
     preview,
 }: ToolbarProps) => {
     const inputRef = useRef<ElementRef<"textarea">>(null);
@@ -77,7 +81,7 @@ export const Toolbar = ({
 
     return (
       <div className="pl-[54px] group relative">
-        <div className="opacity-100  flex items-center gap-x-1 py-4">
+        <div className="opacity-100 flex flex-wrap items-center gap-1 py-4">
           {!!initialData.icon && !preview && (
             <>
               <IconPicker onChange={onIconSelect}>
@@ -116,6 +120,13 @@ export const Toolbar = ({
             </IconPicker>
           )}
           {!preview && AI_ENABLED && <AIGenerateModal onGenerate={handleAIGenerate} />}
+          {!preview && !initialData.isArchived && (
+            <Button className="text-muted-foreground text-xs" variant="outline" size="sm"
+              onClick={onAddSticky} disabled={isAddingSticky}>
+              <StickyNote className="h-4 w-4 mr-2" aria-hidden="true" />
+              Add sticky note
+            </Button>
+          )}
           {!initialData.coverImage && !preview && (
             <Button
               className="text-muted-foreground text-xs"

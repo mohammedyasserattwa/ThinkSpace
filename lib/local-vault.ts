@@ -3,6 +3,7 @@ import {
   decodeJson, decrypt, deriveKey, encodeJson, encrypt, KEY_ITERATIONS, randomSalt,
 } from "./vault-crypto";
 import { VaultDatabase, type EncryptedFile, type VaultMetadata } from "./vault-db";
+import { stickyNoteSchema, type StickyNoteData } from "./sticky-notes";
 
 const documentSchema = z.object({
   _id: z.string().uuid(),
@@ -13,6 +14,7 @@ const documentSchema = z.object({
   coverImage: z.string().optional(),
   icon: z.string().optional(),
   isArchived: z.boolean(),
+  stickyNotes: z.array(stickyNoteSchema).default([]),
 });
 
 export type LocalDocument = z.infer<typeof documentSchema>;
@@ -242,6 +244,7 @@ export class LocalVault {
     const document: LocalDocument = {
       _id: crypto.randomUUID(), _creationTime: Date.now(),
       title: args.title, parentDocument: args.parentDocument, isArchived: false,
+      stickyNotes: [],
     };
     await this.save([document]);
     return document._id;
@@ -257,6 +260,45 @@ export class LocalVault {
 
   removeIcon = ({ id }: { id: string }) => this.update({ id, icon: undefined });
   removeCoverImage = ({ id }: { id: string }) => this.update({ id, coverImage: undefined });
+
+  private editableStickyDocument(id: string) {
+    const document = this.find(id);
+    if (document.isArchived) throw new Error("Restore this page before changing its sticky notes.");
+    return document;
+  }
+
+  addStickyNote = ({ id, x = 16, y = 16 }: { id: string; x?: number; y?: number }) =>
+    this.mutate(async () => {
+      const document = this.editableStickyDocument(id);
+      const sticky = stickyNoteSchema.parse({ id: crypto.randomUUID(), text: "", x, y });
+      await this.save([{ ...document, stickyNotes: [...document.stickyNotes, sticky] }]);
+      return sticky.id;
+    });
+
+  updateStickyNote = ({
+    id, stickyId, ...patch
+  }: { id: string; stickyId: string } & Partial<Omit<StickyNoteData, "id">>) =>
+    this.mutate(async () => {
+      const document = this.editableStickyDocument(id);
+      const existing = document.stickyNotes.find((sticky) => sticky.id === stickyId);
+      if (!existing) throw new Error("This sticky note no longer exists on this page.");
+      const updated = stickyNoteSchema.parse({ ...existing, ...patch });
+      await this.save([{
+        ...document,
+        stickyNotes: document.stickyNotes.map((sticky) => sticky.id === stickyId ? updated : sticky),
+      }]);
+    });
+
+  removeStickyNote = ({ id, stickyId }: { id: string; stickyId: string }) =>
+    this.mutate(async () => {
+      const document = this.editableStickyDocument(id);
+      if (!document.stickyNotes.some((sticky) => sticky.id === stickyId)) {
+        throw new Error("This sticky note no longer exists on this page.");
+      }
+      await this.save([{
+        ...document, stickyNotes: document.stickyNotes.filter((sticky) => sticky.id !== stickyId),
+      }]);
+    });
 
   private descendants(id: string) {
     this.find(id);

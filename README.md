@@ -5,6 +5,7 @@ passphrase-protected vault.
 ## Features
 
 - **Rich Text Editing**: Create and format notes with a powerful rich text editor.
+- **Sticky notes**: Add draggable reminders over each page's writing area.
 - **Task Management**: Organize your tasks with to-do lists, deadlines, and reminders.
 - **Local encrypted storage**: Notes, nested pages, icons, and attachments stay on your device.
 - **Offline editing**: Unlock, create, search, edit, archive, and restore notes offline.
@@ -69,6 +70,22 @@ original passphrase. Import never overwrites an existing vault.
 
 Notes use URLs such as `/documents#document-id`. Fragment-based navigation stays
 on the cached app shell and does not send note IDs or content to the server.
+
+## Sticky Notes
+
+Open a page and choose **Add sticky note** in its toolbar. Type directly into
+the yellow note, and drag its top handle with a mouse or touch to reposition it
+within the writing area. You can also focus the handle and use arrow keys to
+move 10 pixels, or **Shift + arrow keys** to move 50 pixels.
+
+Sticky notes belong to individual pages. Their text and positions are saved
+automatically inside the same encrypted document, work offline, and are included
+in encrypted backups. Older vaults and backups continue to work without a
+migration. Stickies are kept visible inside the writing area on smaller screens;
+resizing alone does not overwrite their saved positions.
+
+Use the trash icon on a sticky and confirm to delete it. Archived pages retain
+their stickies as read-only; restore the page to edit or move them again.
 
 ## Optional AI Features
 
