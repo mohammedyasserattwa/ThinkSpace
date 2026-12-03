@@ -1,32 +1,29 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
-import { useMutation } from "convex/react";
-import { useRouter } from "next/navigation";
+import { useVault } from "@/components/providers/local-vault-provider";
+import { openDocument } from "@/hooks/use-document-id";
 import { toast } from "sonner";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 
 interface BannerProps {
-    documentId: Id<"documents">;
+    documentId: string;
 
 }
 
 export const Banner = ({documentId}:BannerProps) => {
-    const router = useRouter();
-    const remove = useMutation(api.documents.remove);
-    const restore = useMutation(api.documents.restore);
+    const { vault } = useVault();
+    const remove = vault.remove;
+    const restore = vault.restore;
 
     const onRemove = () => {
-        const promise = remove({id: documentId})
+        const promise = remove({id: documentId}).then(() => openDocument())
         toast.promise(promise, {
             loading: "Removing...",
             success: "Note Removed",
             error: "Failed to remove"
         })
 
-        router.push("/documents")
     }
 
 

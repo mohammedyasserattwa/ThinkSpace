@@ -1,17 +1,16 @@
 "use client";
 import { useState } from "react";
-import { Doc, Id } from "@/convex/_generated/dataModel";
-import { useParams, useRouter } from "next/navigation";
-import { useQueries, useQuery } from "convex/react";
-import { api } from "@/convex/_generated/api";
+import type { LocalDocument } from "@/lib/local-vault";
+import { openDocument, useDocumentId } from "@/hooks/use-document-id";
+import { useVault } from "@/components/providers/local-vault-provider";
 import { Item } from "./item";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "lucide-react";
 
 interface DocumentListProps {
-    parentDocumentId?:Id<"documents">;
+    parentDocumentId?: string;
     level?: number;
-    data?: Doc<"documents">[];
+    data?: LocalDocument[];
 
 }
 
@@ -19,8 +18,7 @@ export const DocumentList = ({
     parentDocumentId,
     level=0,
 }: DocumentListProps) => {
-    const params = useParams();
-    const router = useRouter();
+    const documentId = useDocumentId();
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const onExpand = (id: string) => {
         setExpanded(prevExpanded => ({
@@ -28,12 +26,13 @@ export const DocumentList = ({
                 [id]: !prevExpanded[id]
         }));
     }
-    const documents = useQuery(api.documents.getSidebar, {
-        parentDocument: parentDocumentId,
-    })
+    const { documents: allDocuments } = useVault();
+    const documents = allDocuments
+        .filter((document) => !document.isArchived && document.parentDocument === parentDocumentId)
+        .sort((a, b) => b._creationTime - a._creationTime);
 
     const onRedirect = (id: string) => {
-        router.push(`/documents/${id}`);
+        openDocument(id);
     }
 
     if (documents === undefined) {
@@ -71,7 +70,7 @@ export const DocumentList = ({
                         label = {document.title}
                         icon={FileIcon}
                         documentIcon={document.icon}
-                        active={params.id === document._id} 
+                        active={documentId === document._id}
                         level={level}
                         onExpand={() => onExpand(document._id)}
                         expanded = {expanded[document._id]}

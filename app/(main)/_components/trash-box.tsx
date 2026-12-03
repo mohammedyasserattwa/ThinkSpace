@@ -1,9 +1,7 @@
 "use client";
 import { useState } from "react";
-import { api } from "@/convex/_generated/api";
-import { useQuery, useMutation } from "convex/react";
-import { useParams, useRouter } from "next/navigation";
-import { Id } from "@/convex/_generated/dataModel";
+import { useVault } from "@/components/providers/local-vault-provider";
+import { openDocument, useDocumentId } from "@/hooks/use-document-id";
 import { toast } from "sonner";
 import { Spinner } from "@/components/spinner";
 import { Search, Trash, Undo } from "lucide-react";
@@ -11,20 +9,20 @@ import { Input } from "@/components/ui/input";
 import { ConfirmModal } from "@/components/modals/confirm-modal";
 
 export const TrashBox = () => {
-    const router = useRouter();
-    const params = useParams();
-    const documents = useQuery(api.documents.getTrash)
-    const restore = useMutation(api.documents.restore)
-    const remove = useMutation(api.documents.remove)
+    const activeDocumentId = useDocumentId();
+    const { documents: allDocuments, vault } = useVault();
+    const documents = allDocuments.filter((document) => document.isArchived);
+    const restore = vault.restore;
+    const remove = vault.remove;
 
     const [search, setSearch] = useState("")
     const filteredDocuments = documents?.filter(doc => doc.title.toLowerCase().includes(search.toLowerCase()))
 
     const onClick = (id:string) => {
-        router.push(`/documents/${id}`)
+        openDocument(id)
     }
 
-    const onRestore = async (e: React.MouseEvent<HTMLDivElement, MouseEvent>, documentId: Id<"documents">) => {
+    const onRestore = async (e: React.MouseEvent<HTMLDivElement, MouseEvent>, documentId: string) => {
         e.stopPropagation();
         const promise = restore({id: documentId})
 
@@ -35,9 +33,11 @@ export const TrashBox = () => {
         })
     }
 
-    const onRemove = async (documentId: Id<"documents">) => {
+    const onRemove = async (documentId: string) => {
 
-        const promise = remove({id: documentId})
+        const promise = remove({id: documentId}).then(() => {
+            if (activeDocumentId === documentId) openDocument();
+        })
 
         toast.promise(promise, {
             loading: "Removing...",
@@ -45,9 +45,6 @@ export const TrashBox = () => {
             error: "Failed to remove"
         })
 
-        if (params.documentId === documentId) {
-            router.push("/documents")
-        }
     }
 
     if(documents === undefined){

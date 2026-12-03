@@ -1,31 +1,27 @@
 "use client";
 
-import { Doc } from "@/convex/_generated/dataModel";
+import type { LocalDocument } from "@/lib/local-vault";
 import { IconPicker } from "./icon-picker";
 import { Button } from "./ui/button";
 import { ImageIcon, Smile, X } from "lucide-react";
 import { ElementRef, useRef, useState } from "react";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
+import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import TextareaAutosize from "react-textarea-autosize";
-// import { removeIcon } from "@/convex/documents";
-// import { on } from "events";
 import { useCoverImage } from "@/hooks/use-cover-image";
 import { AIGenerateModal } from "@/components/modals/ai-generate-modal";
+import { AI_ENABLED } from "@/lib/features";
 
 
 interface ToolbarProps {
     onAIChange: (value: string) => void;
-    initialData: Doc<"documents">;
+    initialData: LocalDocument;
     preview?: boolean;
-    content: string;
 }
 
 export const Toolbar = ({
     onAIChange,
     initialData,
     preview,
-    content
 }: ToolbarProps) => {
     const inputRef = useRef<ElementRef<"textarea">>(null);
     const [isEditing, setIsEditing] = useState(false);
@@ -33,8 +29,7 @@ export const Toolbar = ({
 
 
 
-    const update = useMutation(api.documents.update);
-    const removeIcon = useMutation(api.documents.removeIcon);
+    const { vault } = useVault();
     const coverImage = useCoverImage()
     const enableInputs = () => {
         if (preview) return
@@ -50,10 +45,10 @@ export const Toolbar = ({
 
     const onInput = (value: string) => {
         setValue(value)
-        update({
+        void vault.update({
             id: initialData._id,
             title: value || "Untitled"
-        })
+        }).catch(notifyVaultError);
     }
 
     const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -64,16 +59,16 @@ export const Toolbar = ({
     }
 
     const onIconSelect = (icon:string) => {
-        update({
+        void vault.update({
             id: initialData._id,
             icon
-        })
+        }).catch(notifyVaultError);
     }
 
     const onRemoveIcon = () => {
-        removeIcon({
+        void vault.removeIcon({
             id: initialData._id
-        })
+        }).catch(notifyVaultError);
     }
 
     const handleAIGenerate = (text: string) => {
@@ -120,7 +115,7 @@ export const Toolbar = ({
               </Button>
             </IconPicker>
           )}
-          {!preview && <AIGenerateModal onGenerate={handleAIGenerate} />}
+          {!preview && AI_ENABLED && <AIGenerateModal onGenerate={handleAIGenerate} />}
           {!initialData.coverImage && !preview && (
             <Button
               className="text-muted-foreground text-xs"

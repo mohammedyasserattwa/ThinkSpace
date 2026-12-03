@@ -5,11 +5,8 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ImageIcon, X } from "lucide-react";
 import { useCoverImage } from "@/hooks/use-cover-image";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
-import { useParams } from "next/navigation";
-import { Id } from "@/convex/_generated/dataModel";
-import { useEdgeStore } from "@/lib/edgestore";
+import { useDocumentId } from "@/hooks/use-document-id";
+import { notifyVaultError, useLocalFile, useVault } from "@/components/providers/local-vault-provider";
 import { Skeleton } from "./ui/skeleton";
 
 interface CoverImageProps {
@@ -21,20 +18,14 @@ export const Cover = ({
     url,
     preview
 }: CoverImageProps) => {
-    const params = useParams()
+    const documentId = useDocumentId()
     const coverImage = useCoverImage()
-    const removeCoverImage = useMutation(api.documents.removeCoverImage)
-    const { edgestore } = useEdgeStore()
+    const { vault } = useVault()
+    const imageUrl = useLocalFile(url)
 
 
     const onRemove = async () => {
-        if(url)
-            await edgestore.publicFiles.delete({
-                url: url
-            })
-        removeCoverImage({
-            id: params.documentId as Id<"documents">
-        })
+        await vault.removeCoverImage({ id: documentId }).catch(notifyVaultError)
     }
 
 
@@ -47,9 +38,10 @@ export const Cover = ({
             url && "bg-muted"
             )}>
             {
-                !!url && (
+                !!imageUrl && (
                     <Image 
-                        src= {url}
+                        src={imageUrl}
+                        unoptimized
                         fill
                         alt="Cover Image"
                         className="object-cover"

@@ -11,37 +11,41 @@ import {
 
 import {
     BlockNoteView
-} from "@blockNote/mantine"
+} from "@blocknote/mantine"
 
 import "@blocknote/mantine/style.css"
 import { useTheme } from "next-themes"
-import { useEdgeStore } from "@/lib/edgestore"
+import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider"
 
 interface EditorProps {
+    documentId: string;
     onChange: (value: string) => void;
     initialContent?: string;
     editable?: boolean;
 }
 
 const Editor = ({
+    documentId,
     onChange,
     initialContent,
     editable = true
 }: EditorProps) => {
     const { resolvedTheme } = useTheme()
-    const { edgestore } = useEdgeStore()
+    const { vault } = useVault()
 
     const handleUpload = async (file: File) => {
-        const response = await edgestore.publicFiles.upload({
-            file
-        })
-
-        return response.url
+        try {
+            return await vault.storeFile(file, documentId)
+        } catch (error) {
+            notifyVaultError(error)
+            throw error
+        }
     }
 
     const editor: BlockNoteEditor = useCreateBlockNote({
         initialContent: initialContent ? JSON.parse(initialContent) as PartialBlock[] : undefined,
-        uploadFile: handleUpload
+        uploadFile: handleUpload,
+        resolveFileUrl: vault.resolveFile,
     })
 
     const handleChange = () => {

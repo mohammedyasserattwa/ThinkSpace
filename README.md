@@ -1,12 +1,141 @@
-This is a web application similar to Notion, designed to help you organize your thoughts, tasks, and projects in one place.
+ThinkSpace is a local-first, installable notes app. It requires no account,
+cloud database, or service credentials. Each browser profile has its own
+passphrase-protected vault.
 
 ## Features
 
 - **Rich Text Editing**: Create and format notes with a powerful rich text editor.
 - **Task Management**: Organize your tasks with to-do lists, deadlines, and reminders.
-- **Database Integration**: Create and manage databases to store structured information.
-- **Collaboration**: Share your notes and projects with others and collaborate in real-time.
+- **Local encrypted storage**: Notes, nested pages, icons, and attachments stay on your device.
+- **Offline editing**: Unlock, create, search, edit, archive, and restore notes offline.
+- **Encrypted backups**: Download a backup and restore it into a new browser profile.
 - **Customization**: Customize the appearance and functionality to suit your needs.
+- **Installable desktop app**: Install ThinkSpace as a PWA with its own window and app icon.
+
+## Getting Started
+
+Use Node.js 22 and install the locked dependencies:
+
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+Open http://localhost:3000 and choose **Open ThinkSpace**. Create a local
+passphrase of at least 12 characters. There is no sign-up or cloud login.
+The supplied environment example contains only:
+
+```dotenv
+NEXT_PUBLIC_AI_ENABLED=false
+```
+
+No Convex, Clerk, Edge Store, or AI keys are required. The former cloud
+integrations and public publishing/preview routes have been removed.
+This version starts fresh; it does not migrate existing Convex notes.
+
+## Local Storage and Encryption
+
+- The vault is stored in **IndexedDB**, in the user's browser/device, not on
+  the deployment server. Changing device, browser profile, domain, protocol,
+  or port opens a different vault. There is no automatic cloud sync.
+- A passphrase derives a nonextractable **AES-256-GCM** key using
+  **PBKDF2-HMAC-SHA-256, 600,000 iterations**, and a random 16-byte salt.
+  Each encrypted record uses a fresh 12-byte nonce and authenticated record
+  identity. Titles, content, timestamps, icons, and attachment names/types/data
+  are encrypted. Record IDs, attachment ownership IDs, counts, and KDF
+  parameters are structural metadata and are not encrypted.
+- The passphrase and key are never sent to a server or saved to browser
+  storage. Reloading/closing the app requires unlocking again. Use the
+  **Lock vault** button to clear decrypted state and attachment object URLs
+  from the active app. Only one tab can unlock the vault at a time, preventing
+  stale tabs from overwriting changes.
+- Uploaded covers and editor attachments are encrypted locally; they are not
+  uploaded to a file service. Manually linked external images/files still
+  require their remote source and may not be available offline.
+- Encryption protects data **at rest**, not against malicious scripts,
+  compromised browser extensions, or someone using an already unlocked app.
+  Use a strong, unique passphrase and a trusted device.
+
+**There is no password recovery.** Clearing browser/site data, losing the
+profile/device, or browser storage eviction can delete notes permanently.
+The app requests persistent storage, but the browser may decline.
+
+Download backups regularly from **Settings > Download encrypted backup**.
+Backups include encrypted notes and attachments, not the passphrase/key.
+To restore, open ThinkSpace in a new browser profile or origin with no existing
+vault, select the encrypted backup on the setup screen, and unlock it with its
+original passphrase. Import never overwrites an existing vault.
+
+Notes use URLs such as `/documents#document-id`. Fragment-based navigation stays
+on the cached app shell and does not send note IDs or content to the server.
+
+## Optional AI Features
+
+AI is **disabled by default**, including when the flag is missing. Both the
+**Generate with AI** control and its modal are hidden, and direct calls to
+`POST /api/ai/generate` return HTTP 404 without contacting an AI provider.
+
+To opt in later, set `NEXT_PUBLIC_AI_ENABLED=true`, configure the server-only
+`DEEPSEEK_ENDPOINT` and `DEEPSEEK_API_KEY`, and restart development or rebuild
+the production app. The public flag is embedded at build time, so changing only
+a deployed runtime variable is not enough. Never prefix API keys with
+`NEXT_PUBLIC_`. The current route requests `deepseek/deepseek-chat:free`;
+the chosen endpoint must support that model, or the route must be updated.
+When enabled, AI sends the entered generation prompt to the configured provider;
+local vault operations do not require AI or network access.
+
+## Desktop App (PWA)
+
+Serve ThinkSpace over **HTTPS** (or `localhost` for testing). No app store or
+separate desktop build is needed.
+
+- **Chrome / Edge**: Open ThinkSpace and click **Install app** when offered on the
+  landing page or in **My Settings > Desktop app**. You can also use the address
+  bar's install icon or the browser menu's install option.
+- **Safari on macOS Sonoma or later**: Choose **File > Add to Dock**.
+- Browsers without PWA installation support can still use the website normally.
+  The in-app install button only appears when the browser offers installation.
+
+The installed app opens `/documents` and asks for the local vault passphrase.
+The service worker caches only the **public app shell and build assets**;
+decrypted notes, attachments, and API responses are never put in Cache Storage.
+After **ThinkSpace is ready to use offline** appears, the local workspace can
+be unlocked and used without an internet connection.
+
+The service worker is registered only in production to avoid caching development
+builds. To test installation and offline use locally, run:
+
+```bash
+npm run build
+npm start
+```
+
+Open http://localhost:3000 in Chrome or Edge, check **DevTools > Application >
+Manifest / Service Workers**, install the app, and verify it opens in a standalone
+window. Wait for offline readiness, create a note, then switch DevTools to
+offline and reload. Unlock with the same passphrase and verify that notes,
+editor tools, and local images work. Unknown uncached routes show a reconnect
+page with a link back to the local workspace.
+
+`npm run build` generates `public/pwa-assets.js` from the production build.
+Always deploy the complete output of that command. The generated list is
+gitignored and includes a build-specific cache version. Updates wait until
+all app windows are closed to avoid mixing old and new editor chunks.
+Updating app-shell caches never clears the encrypted IndexedDB vault.
+
+## Validation
+
+```bash
+npm test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+Tests cover encryption/tampering, local persistence, lock/unlock, concurrent
+edits, tab exclusion, nested page/trash operations, encrypted attachments and
+backups, AI gating, and offline app-shell caching.
 
 ## Dev Container
 
@@ -14,13 +143,13 @@ Install Docker Desktop with WSL integration enabled for Ubuntu and the VS Code D
 
 The container provides Node.js 22, Git, GitHub CLI, ESLint and Tailwind CSS extensions, and installs the locked dependencies with `npm ci`. Port 3000 is forwarded to the host.
 
-Configure the application's service credentials in `.env.local` (ignored by Git), then start Next.js:
+Copy `.env.example` to `.env.local` (ignored by Git), then start Next.js:
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000. Run `npx convex dev` in a separate terminal when developing against Convex.
+Open http://localhost:3000. No separate database/backend process is needed.
 
 ## Dev Container GitHub Authentication
 

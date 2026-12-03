@@ -2,13 +2,11 @@
 
 import { cn } from "@/lib/utils";
 import { ChevronsLeft, MenuIcon, Plus, PlusCircle, Search, Settings, Trash } from "lucide-react";
-import { useParams, usePathname, useRouter } from "next/navigation";
-import { ElementRef, useEffect, useRef, useState } from "react";
+import { ElementRef, useCallback, useEffect, useRef, useState } from "react";
 import { useMediaQuery } from "react-responsive"
 import UserItem from "./user-item";
-import {api} from "@/convex/_generated/api"
 import {Item} from "./item";
-import { useMutation } from "convex/react";
+import { useVault } from "@/components/providers/local-vault-provider";
 import { toast } from "sonner";
 import { DocumentList } from "./document-list";
 import { Navbar } from "./navbar";
@@ -20,35 +18,20 @@ import {
 import { TrashBox } from "./trash-box";
 import { useSearch } from "@/hooks/use-search";
 import { useSettings } from "@/hooks/use-settings";
+import { openDocument, useDocumentId } from "@/hooks/use-document-id";
 
 export const Navigation = () => {
-    const router = useRouter();
     const search = useSearch();
-    const params = useParams();
+    const documentId = useDocumentId();
     const settings = useSettings();
-    const pathname = usePathname();
     const isMobile = useMediaQuery({ query: "(max-width: 768px)" });
     const isResizingRef = useRef(false);
     const sidebarRef = useRef<ElementRef<"aside">>(null);
     const navbarRef = useRef<ElementRef<"div">>(null);
     const [isResetting, setIsResetting] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(isMobile);
-    const create = useMutation(api.documents.create);
-
-    useEffect(() => {
-        if(isMobile){
-            collapse()
-        }
-        else{
-            resetWidth()
-        }
-    }, [isMobile])
-
-    useEffect(() => {
-        if(isMobile){
-            collapse()
-        }
-    }, [pathname, isMobile])
+    const { vault } = useVault();
+    const create = vault.create;
 
     const handleMouseDown = (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
         e.preventDefault();
@@ -82,7 +65,7 @@ export const Navigation = () => {
         document.removeEventListener("mouseup", handleMouseUp);
     }
 
-    const resetWidth = () => {
+    const resetWidth = useCallback(() => {
         if(sidebarRef.current && navbarRef.current) {
             setIsCollapsed(false)
             setIsResetting(true);
@@ -93,9 +76,9 @@ export const Navigation = () => {
                 setIsResetting(false);
             }, 300)
         }
-    }
+    }, [isMobile]);
 
-    const collapse = () => {
+    const collapse = useCallback(() => {
         if(sidebarRef.current && navbarRef.current) {
             setIsCollapsed(true)
             setIsResetting(true)
@@ -105,12 +88,21 @@ export const Navigation = () => {
             setTimeout(() => {
                 setIsResetting(false);
             }, 300)
-        }   
-    }
+        }
+    }, []);
+
+    useEffect(() => {
+        if (isMobile) collapse();
+        else resetWidth();
+    }, [isMobile, collapse, resetWidth]);
+
+    useEffect(() => {
+        if (isMobile) collapse();
+    }, [documentId, isMobile, collapse]);
 
     const handleCreate = () => {
         const promise = create({ title: "Untitled" })
-        .then((documentId) => router.push(`/documents/${documentId}`))
+        .then((documentId) => openDocument(documentId))
 
         toast.promise(promise, {
             loading: "Creating a new note...",
@@ -181,7 +173,7 @@ export const Navigation = () => {
                 isResetting && "transition-all ease-in-out duration-300",
                 isMobile && "left-0 w-full"
                 )}>
-                    {!!params.documentId ? (
+                    {!!documentId ? (
                         <Navbar 
                         isCollapsed={isCollapsed}
                         onResetWidth={resetWidth}

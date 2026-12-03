@@ -1,14 +1,11 @@
 "use client";
 
-import { useQuery } from "convex/react";
-import { useParams } from "next/navigation";
-import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
+import { useDocumentId } from "@/hooks/use-document-id";
+import { useLocalDocument } from "@/components/providers/local-vault-provider";
 import { MenuIcon } from "lucide-react";
 import { Title } from "./title";
 import { Banner } from "./banner";
 import { Menu } from "./menu";
-import { Publish } from "./publish";
 
 
 interface NavbarProps {
@@ -17,10 +14,8 @@ interface NavbarProps {
 }
 
 export const Navbar = ({isCollapsed, onResetWidth} :NavbarProps) => {
-    const params = useParams();
-    const document = useQuery(api.documents.getById, {
-        id: params.documentId as Id<"documents">
-    })
+    const documentId = useDocumentId();
+    const document = useLocalDocument(documentId);
 
     if(document === undefined){
         return (
@@ -49,7 +44,6 @@ export const Navbar = ({isCollapsed, onResetWidth} :NavbarProps) => {
                 <Title initialData = {document} />
             </div>
             <div className="flex items-center gap-x-2">
-                <Publish initialData = {document} />
                 <Menu documentId={document._id} />
             </div>
         </nav>

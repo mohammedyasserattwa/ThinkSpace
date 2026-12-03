@@ -1,15 +1,14 @@
 "use client";
 
-import { Doc } from "@/convex/_generated/dataModel";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
+import type { LocalDocument } from "@/lib/local-vault";
+import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { useState, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface TitleProps {
-    initialData: Doc<"documents">;
+    initialData: LocalDocument;
 }
 
 export const Title = ({
@@ -17,7 +16,7 @@ export const Title = ({
 }: TitleProps) => {
     const inputRef = useRef<HTMLInputElement>(null);
 
-    const update = useMutation(api.documents.update);
+    const { vault } = useVault();
     const [isEditting, setIsEditting] = useState(false);
     const [title, setTitle] = useState(initialData.title || "Untitled");
     const enableInput = () => {
@@ -35,10 +34,10 @@ export const Title = ({
 
     const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setTitle(e.target.value)
-        update({
+        void vault.update({
             id: initialData._id,
             title: e.target.value || "Untitled"
-        })
+        }).catch(notifyVaultError);
     }
 
     const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

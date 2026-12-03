@@ -1,8 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { AI_ENABLED } from "@/lib/features";
 
 export async function POST(request: NextRequest) {
+    if (!AI_ENABLED) {
+        return NextResponse.json({ error: "AI features are disabled." }, { status: 404 });
+    }
+    if (!process.env.DEEPSEEK_ENDPOINT || !process.env.DEEPSEEK_API_KEY) {
+        console.error("AI generation is enabled but the endpoint or API key is missing.");
+        return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
+    }
     try{
         const { prompt } = await request.json();
+        if (typeof prompt !== "string" || !prompt.trim()) {
+            return NextResponse.json({ error: "A nonempty prompt is required." }, { status: 400 });
+        }
 
         const finalPrompt = ` Generate a BlockNote-JS compatible array of blocks about ${prompt}. 
         Follow these rules STRICTLY: 
@@ -21,7 +32,7 @@ export async function POST(request: NextRequest) {
             {"id":"2","type":"heading","content":"Title","props":{"level":2}}
         ]`;
 
-        const response = await fetch(process.env.DEEPSEEK_ENDPOINT as string, {
+        const response = await fetch(process.env.DEEPSEEK_ENDPOINT, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -38,12 +49,13 @@ export async function POST(request: NextRequest) {
             })
         })
 
+        if (!response.ok) throw new Error(`AI provider returned HTTP ${response.status}.`);
         const data = await response.json()
 
         return NextResponse.json(data);
     } catch (e) {
         // Log full error details
         console.error("Error in /api/ai/generate:", e);
-        return NextResponse.json({ error: e || "Unknown error" }, { status: 500 });
+        return NextResponse.json({ error: "AI generation failed." }, { status: 500 });
     }
     }

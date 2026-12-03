@@ -1,11 +1,11 @@
 'use client';
 
-import { formatFileSize } from '@edgestore/react/utils';
 import { UploadCloudIcon, X } from 'lucide-react';
 import * as React from 'react';
 import { useDropzone, type DropzoneOptions } from 'react-dropzone';
 import { twMerge } from 'tailwind-merge';
 import { Spinner } from './spinner';
+import Image from 'next/image';
 
 const variants = {
   base: 'relative rounded-md flex justify-center items-center flex-col cursor-pointer min-h-[150px] min-w-[200px] border border-dashed border-gray-400 dark:border-gray-300 transition-colors duration-200 ease-in-out',
@@ -30,7 +30,7 @@ type InputProps = {
 
 const ERROR_MESSAGES = {
   fileTooLarge(maxSize: number) {
-    return `The file is too large. Max size is ${formatFileSize(maxSize)}.`;
+    return `The file is too large. Max size is ${(maxSize / (1024 * 1024)).toFixed(1)} MB.`;
   },
   fileInvalidType() {
     return 'Invalid file type.';
@@ -58,6 +58,12 @@ const SingleImageDropzone = React.forwardRef<HTMLInputElement, InputProps>(
       }
       return null;
     }, [value]);
+
+    React.useEffect(() => {
+      return () => {
+        if (value instanceof File && imageUrl) URL.revokeObjectURL(imageUrl);
+      };
+    }, [value, imageUrl]);
 
     // dropzone configuration
     const {
@@ -142,10 +148,13 @@ const SingleImageDropzone = React.forwardRef<HTMLInputElement, InputProps>(
 
           {imageUrl ? (
             // Image Preview
-            <img
+            <Image
+              unoptimized
+              width={width ?? 400}
+              height={height ?? 240}
               className="h-full w-full rounded-md object-cover"
               src={imageUrl}
-              alt={acceptedFiles[0]?.name}
+              alt={acceptedFiles[0]?.name ?? "Selected image preview"}
             />
           ) : (
             // Upload Icon

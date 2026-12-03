@@ -1,12 +1,10 @@
 "use client";
 
-import { Id } from "@/convex/_generated/dataModel";
 import { LucideIcon, ChevronDown, ChevronRight, Plus, MoreHorizontal, Trash } from "lucide-react";
 import {cn} from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/convex/_generated/api";
-import { useMutation } from "convex/react";
-import { useRouter } from "next/navigation";
+import { useVault } from "@/components/providers/local-vault-provider";
+import { openDocument } from "@/hooks/use-document-id";
 import { toast } from "sonner";
 import { 
     DropdownMenuSeparator,
@@ -15,10 +13,9 @@ import {
     DropdownMenuContent, 
     DropdownMenuItem 
 } from "@/components/ui/dropdown-menu";
-import { useUser } from "@clerk/clerk-react";
 
 interface ItemProps {
-    id?: Id<"documents">;
+    id?: string;
     documentIcon?: string;
     active?: boolean;
     expanded?: boolean;
@@ -40,10 +37,9 @@ export const Item = ({
     expanded,
     label, onClick, icon:Icon
 } : ItemProps) => {
-    const {user} = useUser();
-    const create = useMutation(api.documents.create);
-    const archive = useMutation(api.documents.archive);
-    const router = useRouter(); 
+    const { vault } = useVault();
+    const create = vault.create;
+    const archive = vault.archive;
     const handleExpand = (e : React.MouseEvent<HTMLDivElement, MouseEvent>) => {
         e.stopPropagation();
         onExpand?.()
@@ -54,7 +50,7 @@ export const Item = ({
         e.stopPropagation();
         if(!id) return;
         const promise = archive({id})
-        .then(() => router.push("/documents"))
+        .then(() => openDocument())
 
         toast.promise(promise, {
             loading: "Moving to Trash...",
@@ -69,7 +65,7 @@ export const Item = ({
         const promise = create({title: "Untitled", parentDocument: id})
         .then((documentId) => {
             if(!expanded) onExpand?.();
-            router.push(`/documents/${documentId}`);
+            openDocument(documentId);
         })
 
         toast.promise(promise, {
@@ -141,7 +137,7 @@ export const Item = ({
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <div className="text-xs text-muted-foreground p-2">
-                                    Last edited by : {user?.fullName}
+                                    Stored in your encrypted local vault
                                 </div>
                             </DropdownMenuContent>
                         </DropdownMenu>

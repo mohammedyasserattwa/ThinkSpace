@@ -1,12 +1,12 @@
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from 'sonner';
 import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
-import { ConvexClientProvider } from "@/components/providers/convex-provider";
 import { ModalProvider } from "@/components/providers/modal-provider";
-import { EdgeStoreProvider } from "@/lib/edgestore";
+import { PwaProvider } from "@/components/providers/pwa-provider";
+import { LocalVaultProvider } from "@/components/providers/local-vault-provider";
 
 
 
@@ -22,8 +22,15 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "ThinkSpace",
-  description: "The connected workspace where better, faster work happens.",
+  description: "Your private, encrypted workspace. Local notes, no account, available offline.",
+  applicationName: "ThinkSpace",
+  appleWebApp: {
+    capable: true,
+    title: "ThinkSpace",
+    statusBarStyle: "default",
+  },
   icons: {
+    apple: "/icons/apple-touch-icon.png",
     icon: [
       {
         media: "(prefers-color-scheme: light)",
@@ -39,6 +46,10 @@ export const metadata: Metadata = {
   }
 };
 
+export const viewport: Viewport = {
+  themeColor: "#1f1f1f",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -49,8 +60,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <ConvexClientProvider>
-          <EdgeStoreProvider>
+        <LocalVaultProvider>
             <ThemeProvider
               attribute="class"
               defaultTheme="system"
@@ -59,11 +69,12 @@ export default function RootLayout({
               storageKey="thinkspace-theme"
             >
               <Toaster position="bottom-center"/>
-              <ModalProvider />
-              {children}
+              <PwaProvider>
+                <ModalProvider />
+                {children}
+              </PwaProvider>
             </ThemeProvider>
-          </EdgeStoreProvider>
-        </ConvexClientProvider>
+        </LocalVaultProvider>
         
       </body>
     </html>

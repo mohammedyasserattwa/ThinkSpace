@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { File } from "lucide-react";
-import { useQuery } from "convex/react";
-import { useRouter } from "next/navigation";
-import { useUser } from "@clerk/clerk-react";
+import { openDocument } from "@/hooks/use-document-id";
+import { useVault } from "@/components/providers/local-vault-provider";
 
 import {
   CommandDialog,
@@ -15,12 +14,10 @@ import {
   CommandList
 } from "@/components/ui/command";
 import { useSearch } from "@/hooks/use-search";
-import { api } from "@/convex/_generated/api";
 
 export const SearchCommand = () => {
-  const { user } = useUser();
-  const router = useRouter();
-  const documents = useQuery(api.documents.getSearch);
+  const { documents: allDocuments } = useVault();
+  const documents = allDocuments.filter((document) => !document.isArchived);
   const [isMounted, setIsMounted] = useState(false);
 
   const toggle = useSearch((store) => store.toggle);
@@ -44,7 +41,7 @@ export const SearchCommand = () => {
   }, [toggle]);
 
   const onSelect = (id: string) => {
-    router.push(`/documents/${id}`);
+    openDocument(id);
     onClose();
   };
 
@@ -55,7 +52,7 @@ export const SearchCommand = () => {
   return (
     <CommandDialog open={isOpen} onOpenChange={onClose} >
       <CommandInput
-        placeholder={`Search ${user?.fullName}'s Jotion...`}
+        placeholder="Search your local notes..."
       />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
