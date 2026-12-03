@@ -12,7 +12,7 @@ This is a web application similar to Notion, designed to help you organize your 
 
 Install Docker Desktop with WSL integration enabled for Ubuntu and the VS Code Dev Containers extension. Open this repository in VS Code and run **Dev Containers: Reopen in Container**.
 
-The container provides Node.js 22, Git, ESLint and Tailwind CSS extensions, and installs the locked dependencies with `npm ci`. Port 3000 is forwarded to the host.
+The container provides Node.js 22, Git, GitHub CLI, ESLint and Tailwind CSS extensions, and installs the locked dependencies with `npm ci`. Port 3000 is forwarded to the host.
 
 Configure the application's service credentials in `.env.local` (ignored by Git), then start Next.js:
 
@@ -22,21 +22,30 @@ npm run dev
 
 Open http://localhost:3000. Run `npx convex dev` in a separate terminal when developing against Convex.
 
-## Project-Local GitHub Authentication
+## Dev Container GitHub Authentication
 
 Never put a GitHub token in a remote URL, this configuration, or a tracked file. Revoke any token shared in chat and create a replacement, preferably a fine-grained token restricted to this repository with **Contents: Read and write** permission.
 
-To keep HTTPS authentication scoped to this repository and cache credentials only in memory for eight hours, run these commands from the repository's terminal:
+The container forwards `GH_TOKEN` from the host environment to VS Code terminals and processes. GitHub CLI uses it directly, and the startup command configures HTTPS Git authentication through GitHub CLI for `github.com` in the container. This applies to all GitHub repositories used in the container; token permissions determine which repositories are accessible.
+
+On the **host**, securely enter the replacement token without putting it in shell history (Bash):
 
 ```bash
-git config --local credential.https://github.com.useHttpPath true
-git config --local --replace-all credential.https://github.com.helper ""
-git config --local --add credential.https://github.com.helper "cache --timeout=28800"
-git push
+read -rsp 'GitHub token: ' GH_TOKEN
+printf '\n'
+export GH_TOKEN
+code .
 ```
 
-At the prompts, enter your GitHub username and paste the replacement token directly into the password prompt. Do not enter the token as a shell command. These settings live in the untracked Git configuration, not the devcontainer image. Run `git push` inside the container to populate its in-memory cache; credentials expire after eight hours or when the cache process stops, including when the container stops. This requires an HTTPS GitHub remote.
+Fully quit any existing VS Code instances first so the new process inherits the exported variable. For a WSL-hosted container, run these commands in the WSL host terminal. Run **Dev Containers: Rebuild Container** after applying this configuration.
 
+Inside the rebuilt container, verify authentication without printing the token:
 
+```bash
+gh api user --jq .login
+git ls-remote origin HEAD
+```
 
+Git token authentication requires an HTTPS GitHub remote; SSH remotes use SSH credentials instead. If you previously configured repository-local credential helpers, they can override the container's GitHub CLI helper; remove those overrides from the repository's local Git configuration before verifying.
 
+If `GH_TOKEN` is missing, startup prints a warning and leaves existing Git authentication unchanged. The token is not stored in the repository or image, but it is available to processes running in the container. Re-enter it on the host after restarting your host shell, and reopen the container after changing it. Never add it to `.env.local`, the devcontainer configuration, or shell startup files.
