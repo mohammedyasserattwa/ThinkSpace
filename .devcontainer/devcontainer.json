@@ -5,7 +5,16 @@
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "remoteEnv": {
-    "GH_TOKEN": "${localEnv:GH_TOKEN}"
+    "GH_TOKEN": "${localEnv:GH_TOKEN}",
+    "GIT_CONFIG_COUNT": "4",
+    "GIT_CONFIG_KEY_0": "user.name",
+    "GIT_CONFIG_VALUE_0": "Mohammed Yasser",
+    "GIT_CONFIG_KEY_1": "user.email",
+    "GIT_CONFIG_VALUE_1": "mohammedyasserattwa@gmail.com",
+    "GIT_CONFIG_KEY_2": "credential.https://github.com.helper",
+    "GIT_CONFIG_VALUE_2": "",
+    "GIT_CONFIG_KEY_3": "credential.https://github.com.helper",
+    "GIT_CONFIG_VALUE_3": "!gh auth git-credential"
   },
   "remoteUser": "node",
   "forwardPorts": [3000],
@@ -16,7 +25,7 @@
     }
   },
   "postCreateCommand": "npm ci",
-  "postStartCommand": "if [ -n \"$GH_TOKEN\" ]; then gh auth setup-git --hostname github.com; else printf '%s\\n' 'GH_TOKEN is not set. Export it on the host and reopen the container to enable token-based GitHub authentication.' >&2; fi",
+  "postStartCommand": "if [ -n \"$GH_TOKEN\" ]; then gh api user --jq .login; else printf '%s\\n' 'GH_TOKEN is not set. Export it on the host and reopen the container to enable token-based GitHub authentication.' >&2; fi",
   "customizations": {
     "vscode": {
       "extensions": [

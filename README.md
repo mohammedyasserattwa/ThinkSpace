@@ -26,7 +26,9 @@ Open http://localhost:3000. Run `npx convex dev` in a separate terminal when dev
 
 Never put a GitHub token in a remote URL, this configuration, or a tracked file. Revoke any token shared in chat and create a replacement, preferably a fine-grained token restricted to this repository with **Contents: Read and write** permission.
 
-The container forwards `GH_TOKEN` from the host environment to VS Code terminals and processes. GitHub CLI uses it directly, and the startup command configures HTTPS Git authentication through GitHub CLI for `github.com` in the container. This applies to all GitHub repositories used in the container; token permissions determine which repositories are accessible.
+The container forwards `GH_TOKEN` from the host environment to VS Code terminals and processes. GitHub CLI uses it directly, and startup checks the authenticated account. Container environment variables configure HTTPS Git authentication through GitHub CLI for `github.com`. They reset inherited credential helpers, including repository-local caches, before selecting GitHub CLI. This applies to all GitHub repositories used in the container; token permissions determine which repositories are accessible.
+
+Authentication and commit authorship are separate: a token does not select the name or email recorded in a commit. The container uses **Mohammed Yasser &lt;mohammedyasserattwa@gmail.com&gt;** for future commits. Both the identity and credential-helper overrides use Git's `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_*` / `GIT_CONFIG_VALUE_*` environment configuration, which takes precedence over file-based Git settings. They apply to VS Code processes and terminals inside this container without changing Windows/WSL Git configuration or repository-local settings. Existing commits are not rewritten.
 
 On the **host**, securely enter the replacement token without putting it in shell history (Bash):
 
@@ -43,9 +45,11 @@ Inside the rebuilt container, verify authentication without printing the token:
 
 ```bash
 gh api user --jq .login
+git var GIT_AUTHOR_IDENT
+git var GIT_COMMITTER_IDENT
 git ls-remote origin HEAD
 ```
 
-Git token authentication requires an HTTPS GitHub remote; SSH remotes use SSH credentials instead. If you previously configured repository-local credential helpers, they can override the container's GitHub CLI helper; remove those overrides from the repository's local Git configuration before verifying.
+Git token authentication requires an HTTPS GitHub remote; SSH remotes use SSH credentials instead. The container's environment-based helper overrides repository-local credential helpers; there is no need to remove them or change authentication on the host. A successful `git ls-remote` against a public repository alone does not prove token authentication; check that `gh api user` reports the intended account too.
 
-If `GH_TOKEN` is missing, startup prints a warning and leaves existing Git authentication unchanged. The token is not stored in the repository or image, but it is available to processes running in the container. Re-enter it on the host after restarting your host shell, and reopen the container after changing it. Never add it to `.env.local`, the devcontainer configuration, or shell startup files.
+If `GH_TOKEN` is missing, startup prints a warning. The GitHub CLI credential helper remains selected rather than falling back to the host's Git credential helpers; GitHub CLI needs the token or its own existing login to authenticate. An invalid token causes the startup account check to fail. The token is not stored in the repository or image, but it is available to processes running in the container. Re-enter it on the host after restarting your host shell, and reopen the container after changing it. Never add it to `.env.local`, the devcontainer configuration, or shell startup files.
