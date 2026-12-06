@@ -303,14 +303,15 @@ export class LocalVault {
       }]);
     });
 
-  addLink = ({ id, url, title = "" }: { id: string; url: string; title?: string }) =>
-    this.mutate(async () => {
+  addLink = async ({ id, url, title = "" }: { id: string; url: string; title?: string }) => {
+    const result = spaceLinkSchema.safeParse({ id: crypto.randomUUID(), url, title });
+    if (!result.success) throw new Error(result.error.issues[0].message);
+    await this.mutate(async () => {
       const document = this.find(id);
       if (document.isArchived) throw new Error("Restore this page before changing its links.");
-      const result = spaceLinkSchema.safeParse({ id: crypto.randomUUID(), url, title });
-      if (!result.success) throw new Error(result.error.issues[0].message);
       await this.save([{ ...document, links: [...document.links, result.data] }]);
     });
+  };
 
   removeLink = ({ id, linkId }: { id: string; linkId: string }) =>
     this.mutate(async () => {

@@ -1,23 +1,25 @@
 "use client";
 
 import { ChevronsRight, ExternalLink, Globe, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LocalDocument } from "@/lib/local-vault";
 import { cn } from "@/lib/utils";
 
-function LinkFavicon({ origin, open }: { origin: string; open: boolean }) {
-  const [unavailable, setUnavailable] = useState(false);
+function LinkFavicon({ origin }: { origin?: string }) {
+  const [status, setStatus] = useState<"loading" | "loaded" | "unavailable">("loading");
+  const loaded = origin && status === "loaded";
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded border border-border bg-background text-muted-foreground">
-      {unavailable || !open ? (
-        <Globe className="size-5" aria-hidden="true" />
-      ) : (
+    <span className="relative flex size-9 shrink-0 items-center justify-center rounded border border-border bg-background text-muted-foreground">
+      {!loaded && <Globe className="size-5" aria-hidden="true" />}
+      {origin && status !== "unavailable" && (
         // eslint-disable-next-line @next/next/no-img-element -- Load the favicon directly from the linked site.
         <img src={`${origin}/favicon.ico`} alt="" width={20} height={20}
-          loading="lazy" referrerPolicy="no-referrer" onError={() => setUnavailable(true)} />
+          className={cn("absolute", !loaded && "opacity-0")}
+          loading="lazy" referrerPolicy="no-referrer" onLoad={() => setStatus("loaded")}
+          onError={() => setStatus("unavailable")} />
       )}
     </span>
   );
@@ -32,6 +34,9 @@ export function SpaceLinks({ document, open, onClose }: {
   const panel = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
+  const draft = useRef<HTMLDivElement>(null);
+  const savingLink = useRef(false);
+  const restoreAddFocus = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -44,21 +49,32 @@ export function SpaceLinks({ document, open, onClose }: {
 
   useEffect(() => {
     if (open && showForm) urlInput.current?.focus({ preventScroll: true });
+    if (!showForm && restoreAddFocus.current) {
+      restoreAddFocus.current = false;
+      if (open) addButton.current?.focus({ preventScroll: true });
+    }
   }, [open, showForm]);
 
-  async function addLink(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function closeDraft(restoreFocus: boolean) {
+    restoreAddFocus.current = restoreFocus;
+    setUrl("");
+    setTitle("");
+    setError("");
+    setShowForm(false);
+  }
+
+  async function saveLink() {
+    if (savingLink.current || !url.trim()) return;
+    savingLink.current = true;
     setSaving(true);
     setError("");
     try {
       await vault.addLink({ id: document._id, url, title });
-      setUrl("");
-      setTitle("");
-      setShowForm(false);
-      addButton.current?.focus({ preventScroll: true });
+      closeDraft(Boolean(draft.current?.contains(window.document.activeElement)));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the link.");
     } finally {
+      savingLink.current = false;
       setSaving(false);
     }
   }
@@ -105,7 +121,7 @@ export function SpaceLinks({ document, open, onClose }: {
                 <li key={link.id} className="flex items-center rounded-md border border-border bg-card pr-1 text-card-foreground shadow-sm">
                   <a href={link.url} target="_blank" rel="noopener noreferrer"
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
-                    <LinkFavicon origin={origin} open={open} />
+                    <LinkFavicon origin={open ? origin : undefined} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{label}</span>
                       <span className="block truncate text-xs text-muted-foreground">{link.url}</span>
@@ -126,28 +142,50 @@ export function SpaceLinks({ document, open, onClose }: {
           </ul>
           {!document.isArchived && (
             <div className="mt-2 rounded-md border border-border bg-card text-card-foreground shadow-sm">
-              <Button ref={addButton} type="button" variant="ghost"
-                className="h-auto min-h-14 w-full flex-col gap-1 py-2 text-xs text-muted-foreground"
-                aria-expanded={showForm} aria-controls="space-link-form"
-                onClick={() => setShowForm((visible) => !visible)}>
-                <Plus className="size-4" aria-hidden="true" />
-                Add new link
-              </Button>
-              <form id="space-link-form" onSubmit={addLink} hidden={!showForm}
-                className={cn("gap-1.5 px-3 pb-3", showForm && "grid")}>
-                <label htmlFor="space-link-url" className="text-xs font-medium">Link URL</label>
-                <Input ref={urlInput} id="space-link-url" type="url" placeholder="https://example.com" value={url}
-                  onChange={(event) => setUrl(event.target.value)} required maxLength={4096}
-                  aria-describedby={error ? "space-link-error" : undefined} />
-                <label htmlFor="space-link-title" className="text-xs font-medium">Label (optional)</label>
-                <Input id="space-link-title" placeholder="Project reference" value={title}
-                  onChange={(event) => setTitle(event.target.value)} maxLength={120} />
-                {error && <p id="space-link-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-                <Button type="submit" size="sm" variant="outline" className="mt-1 justify-self-start" disabled={saving}>
-                  <Plus className="mr-1 size-4" aria-hidden="true" />
-                  {saving ? "Saving…" : "Add link"}
+              {showForm ? (
+                <div ref={draft} role="group" aria-label="New link" aria-busy={saving}
+                  className="p-2"
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) void saveLink();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      void saveLink();
+                    }
+                    if (event.key === "Escape") {
+                      event.stopPropagation();
+                      if (!savingLink.current) closeDraft(true);
+                    }
+                  }}>
+                  <div className="flex items-center gap-2">
+                    <LinkFavicon />
+                    <div className="min-w-0 flex-1">
+                      <Input aria-label="Link title" placeholder="Link title" value={title}
+                        className="h-7 border-transparent bg-transparent px-1 font-semibold focus-visible:ring-1 focus-visible:ring-offset-0"
+                        onChange={(event) => setTitle(event.target.value)} maxLength={120} readOnly={saving} />
+                      <Input ref={urlInput} aria-label="Link URL" type="url" placeholder="https://example.com" value={url}
+                        className="h-7 border-transparent bg-transparent px-1 md:text-xs focus-visible:ring-1 focus-visible:ring-offset-0"
+                        onChange={(event) => {
+                          setUrl(event.target.value);
+                          setError("");
+                        }} maxLength={4096} readOnly={saving}
+                        aria-invalid={Boolean(error)}
+                        aria-describedby={error ? "space-link-help space-link-error" : "space-link-help"} />
+                    </div>
+                  </div>
+                  <span id="space-link-help" className="sr-only">Press Enter or leave the card to save.</span>
+                  {error && <p id="space-link-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{error}</p>}
+                </div>
+              ) : (
+                <Button ref={addButton} type="button" variant="ghost"
+                  className="min-h-14 w-full gap-1.5 text-xs text-muted-foreground"
+                  onClick={() => setShowForm(true)}>
+                  <Plus className="size-4" aria-hidden="true" />
+                  Add new link
                 </Button>
-              </form>
+              )}
             </div>
           )}
         </aside>
