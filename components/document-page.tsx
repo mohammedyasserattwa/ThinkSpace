@@ -17,8 +17,6 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
     const [editorVersion, setEditorVersion] = useState(0);
     const [isAddingSticky, setIsAddingSticky] = useState(false);
     const [focusedStickyId, setFocusedStickyId] = useState<string>();
-    const [linksOpen, setLinksOpen] = useState(false);
-    const linksToggle = useRef<HTMLButtonElement>(null);
     const surfaceRef = useRef<HTMLDivElement>(null);
 
     const onChange = (content: string) => {
@@ -57,9 +55,6 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
                     initialData={document}
                     onAddSticky={addSticky}
                     isAddingSticky={isAddingSticky}
-                    linksOpen={linksOpen}
-                    linksToggleRef={linksToggle}
-                    onToggleLinks={() => setLinksOpen((open) => !open)}
                     onAIChange={async (content) => {
                         try {
                             await vault.update({ id: documentId, content });
@@ -71,10 +66,7 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
                 />
             </div>
             <div className="flex flex-col md:flex-row">
-                <SpaceLinks document={document} open={linksOpen} onClose={() => {
-                    setLinksOpen(false);
-                    linksToggle.current?.focus({ preventScroll: true });
-                }} />
+                <SpaceLinks document={document} />
                 <div className="min-w-0 flex-1 md:order-first">
                     <div ref={surfaceRef} className="relative mx-auto min-h-[max(65vh,240px)] md:max-w-3xl lg:max-w-4xl">
                         <Editor key={`${documentId}:${editorVersion}`} documentId={documentId}

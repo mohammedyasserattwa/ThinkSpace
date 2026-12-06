@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsRight, ExternalLink, Globe, Plus, Trash2, X } from "lucide-react";
+import { ChevronsRight, ExternalLink, Globe, Link2, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
@@ -109,12 +109,11 @@ function LinkDraft({ documentId, onDone }: {
   );
 }
 
-export function SpaceLinks({ document, open, onClose }: {
-  document: LocalDocument;
-  open: boolean;
-  onClose: () => void;
-}) {
+export function SpaceLinks({ document }: { document: LocalDocument }) {
   const { vault } = useVault();
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const restoreOpenerFocus = useRef(false);
   const panel = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const restoreAddFocus = useRef(false);
@@ -122,6 +121,10 @@ export function SpaceLinks({ document, open, onClose }: {
 
   useEffect(() => {
     if (open) panel.current?.focus({ preventScroll: true });
+    else if (restoreOpenerFocus.current) {
+      restoreOpenerFocus.current = false;
+      opener.current?.focus({ preventScroll: true });
+    }
   }, [open]);
 
   useEffect(() => {
@@ -136,87 +139,102 @@ export function SpaceLinks({ document, open, onClose }: {
     setDraftIds((ids) => ids.filter((draftId) => draftId !== id));
   }
 
-  return (
-    <div className={cn(
-      "grid shrink-0 overflow-hidden transition-[grid-template-rows,width] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr]",
-      open ? "grid-rows-[1fr] md:w-80" : "grid-rows-[0fr] md:w-0",
-    )}>
-      <div className="min-h-0 overflow-hidden pl-4 md:w-80 md:pl-2">
-        <aside
-          id="space-links"
-          ref={panel}
-          aria-label="Space links"
-          tabIndex={-1}
-          inert={!open}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              onClose();
-            }
-          }}
-          className={cn(
-            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pr-10 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
-            open ? "translate-x-0" : "translate-x-full",
-          )}
-        >
-          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Hide space links"
-            className="group/collapse absolute inset-y-0 right-0 h-auto w-10 cursor-pointer items-start rounded-none px-0 pt-8 hover:bg-accent/50">
-            <ChevronsRight aria-hidden="true"
-              className="size-4 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible/collapse:opacity-100" />
-          </Button>
+  function closePanel() {
+    restoreOpenerFocus.current = true;
+    setOpen(false);
+  }
 
-          {document.links.length === 0 && (
-            <p className="text-xs text-muted-foreground">
-              No links saved to this page yet.
-            </p>
-          )}
-          <ul className="max-h-64 space-y-2 overflow-y-auto p-0.5">
-            {document.links.map((link) => {
-              const { origin, hostname } = new URL(link.url);
-              const label = link.title || hostname;
-              return (
-                <li key={link.id} className="flex items-center rounded-md border border-border bg-card pr-1 text-card-foreground shadow-sm">
-                  <a href={link.url} target="_blank" rel="noopener noreferrer"
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
-                    <LinkFavicon origin={open ? origin : undefined} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold">{label}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{link.url}</span>
-                    </span>
-                    <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>
-                  {!document.isArchived && (
-                    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
-                      aria-label={`Remove ${label}`}
-                      onClick={() => void vault.removeLink({ id: document._id, linkId: link.id }).catch(notifyVaultError)}>
-                      <Trash2 className="size-4" aria-hidden="true" />
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          {!document.isArchived && (
-            <div className="mt-2 space-y-2">
-              {draftIds.map((id) => (
-                <LinkDraft key={id} documentId={document._id}
-                  onDone={(restoreFocus) => removeDraft(id, restoreFocus)} />
-              ))}
-              <div className="rounded-md border border-border bg-card text-card-foreground shadow-sm">
-                <Button ref={addButton} type="button" variant="ghost"
-                  className="min-h-14 w-full gap-1.5 text-xs text-muted-foreground"
-                  onClick={() => {
-                    const id = crypto.randomUUID();
-                    setDraftIds((ids) => [...ids, id]);
-                  }}>
-                  <Plus className="size-4" aria-hidden="true" />
-                  Add new link
-                </Button>
+  return (
+    <div className="relative shrink-0">
+      {!open && (
+        <Button ref={opener} type="button" variant="outline" size="icon"
+          className="absolute right-0 top-3 z-20 size-11 rounded-r-none rounded-l-xl border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]"
+          aria-label="Space links" aria-controls="space-links" aria-expanded={false}
+          onClick={() => setOpen(true)}>
+          <Link2 className="size-5" aria-hidden="true" />
+        </Button>
+      )}
+      <div className={cn(
+        "grid shrink-0 overflow-hidden transition-[grid-template-rows,width] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr]",
+        open ? "grid-rows-[1fr] md:w-80" : "grid-rows-[0fr] md:w-0",
+      )}>
+        <div className="min-h-0 overflow-hidden pl-4 md:w-80 md:pl-2">
+          <aside
+            id="space-links"
+            ref={panel}
+            aria-label="Space links"
+            tabIndex={-1}
+            inert={!open}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                closePanel();
+              }
+            }}
+            className={cn(
+              "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pr-10 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
+              open ? "translate-x-0" : "translate-x-full",
+            )}
+          >
+            <Button type="button" variant="ghost" size="icon" onClick={closePanel} aria-label="Hide space links"
+              className="group/collapse absolute inset-y-0 right-0 h-auto w-10 cursor-pointer items-start rounded-none px-0 pt-8 hover:bg-accent/50">
+              <ChevronsRight aria-hidden="true"
+                className="size-4 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible/collapse:opacity-100" />
+            </Button>
+
+            {document.links.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No links saved to this page yet.
+              </p>
+            )}
+            <ul className="max-h-64 space-y-2 overflow-y-auto p-0.5">
+              {document.links.map((link) => {
+                const { origin, hostname } = new URL(link.url);
+                const label = link.title || hostname;
+                return (
+                  <li key={link.id} className="flex items-center rounded-md border border-border bg-card pr-1 text-card-foreground shadow-sm">
+                    <a href={link.url} target="_blank" rel="noopener noreferrer"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
+                      <LinkFavicon origin={open ? origin : undefined} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{label}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{link.url}</span>
+                      </span>
+                      <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                    {!document.isArchived && (
+                      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
+                        aria-label={`Remove ${label}`}
+                        onClick={() => void vault.removeLink({ id: document._id, linkId: link.id }).catch(notifyVaultError)}>
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {!document.isArchived && (
+              <div className="mt-2 space-y-2">
+                {draftIds.map((id) => (
+                  <LinkDraft key={id} documentId={document._id}
+                    onDone={(restoreFocus) => removeDraft(id, restoreFocus)} />
+                ))}
+                <div className="rounded-md border border-border bg-card text-card-foreground shadow-sm">
+                  <Button ref={addButton} type="button" variant="ghost"
+                    className="min-h-14 w-full gap-1.5 text-xs text-muted-foreground"
+                    onClick={() => {
+                      const id = crypto.randomUUID();
+                      setDraftIds((ids) => [...ids, id]);
+                    }}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Add new link
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
-        </aside>
+            )}
+          </aside>
+        </div>
       </div>
     </div>
   );
