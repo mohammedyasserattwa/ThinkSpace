@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 function LinkFavicon({ origin, open }: { origin: string; open: boolean }) {
   const [unavailable, setUnavailable] = useState(false);
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded border border-yellow-300 bg-yellow-50 text-neutral-600">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded border border-border bg-background text-muted-foreground">
       {unavailable || !open ? (
         <Globe className="size-5" aria-hidden="true" />
       ) : (
@@ -71,16 +71,16 @@ export function SpaceLinks({ document, open, onClose }: {
             }
           }}
           className={cn(
-            "my-3 min-h-64 rounded-[14px_9px_16px_8px] border-2 border-dotted border-yellow-500 bg-yellow-50 p-3 text-neutral-900 shadow-md transition-transform duration-300 ease-out motion-reduce:transition-none dark:bg-yellow-100",
+            "my-3 min-h-64 rounded-[14px_9px_16px_8px] border-2 border-dotted border-muted-foreground/50 bg-card p-3 text-card-foreground shadow-md transition-transform duration-300 ease-out motion-reduce:transition-none",
             open ? "translate-x-0" : "translate-x-full",
           )}
         >
-          <header className="mb-3 flex items-center justify-between gap-3 border-b border-yellow-300 pb-2">
+          <header className="mb-3 flex items-center justify-between gap-3 border-b border-border pb-2">
             <div className="flex items-center gap-2">
               <Link2 className="size-4 -rotate-12" aria-hidden="true" />
               <h2 id="space-links-heading" className="text-sm font-semibold">Space links</h2>
             </div>
-            <Button ref={closeButton} type="button" variant="ghost" size="icon" className="size-8 hover:bg-yellow-200 hover:text-neutral-900" onClick={onClose} aria-label="Hide space links">
+            <Button ref={closeButton} type="button" variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Hide space links">
               <X className="size-4" aria-hidden="true" />
             </Button>
           </header>
@@ -88,14 +88,14 @@ export function SpaceLinks({ document, open, onClose }: {
           {!document.isArchived && (
             <form onSubmit={addLink} className="mb-3 grid gap-1.5">
               <label htmlFor="space-link-url" className="text-xs font-medium">Link URL</label>
-              <Input id="space-link-url" className="border-yellow-300 bg-white/60 placeholder:text-neutral-500 focus-visible:ring-neutral-700 focus-visible:ring-offset-yellow-50" type="url" placeholder="https://example.com" value={url}
+              <Input id="space-link-url" type="url" placeholder="https://example.com" value={url}
                 onChange={(event) => setUrl(event.target.value)} required maxLength={4096}
                 aria-describedby={error ? "space-link-error" : undefined} />
               <label htmlFor="space-link-title" className="text-xs font-medium">Label (optional)</label>
-              <Input id="space-link-title" className="border-yellow-300 bg-white/60 placeholder:text-neutral-500 focus-visible:ring-neutral-700 focus-visible:ring-offset-yellow-50" placeholder="Project reference" value={title}
+              <Input id="space-link-title" placeholder="Project reference" value={title}
                 onChange={(event) => setTitle(event.target.value)} maxLength={120} />
-              {error && <p id="space-link-error" role="alert" className="text-sm text-red-800">{error}</p>}
-              <Button type="submit" size="sm" variant="ghost" className="mt-1 justify-self-start border border-yellow-400 bg-yellow-100 text-neutral-900 hover:bg-yellow-200 hover:text-neutral-900" disabled={saving}>
+              {error && <p id="space-link-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+              <Button type="submit" size="sm" variant="outline" className="mt-1 justify-self-start" disabled={saving}>
                 <Plus className="mr-1 size-4" aria-hidden="true" />
                 {saving ? "Saving…" : "Add link"}
               </Button>
@@ -103,7 +103,7 @@ export function SpaceLinks({ document, open, onClose }: {
           )}
 
           {document.links.length === 0 && (
-            <p className="border-t border-dotted border-yellow-400 pt-3 text-xs text-neutral-600">
+            <p className="border-t border-dotted border-border pt-3 text-xs text-muted-foreground">
               No links saved to this page yet.
             </p>
           )}
@@ -112,19 +112,19 @@ export function SpaceLinks({ document, open, onClose }: {
               const { origin, hostname } = new URL(link.url);
               const label = link.title || hostname;
               return (
-                <li key={link.id} className="flex items-center rounded-md border border-yellow-400 bg-yellow-100 pr-1 shadow-sm">
+                <li key={link.id} className="flex items-center rounded-md border border-border bg-secondary pr-1 text-secondary-foreground shadow-sm">
                   <a href={link.url} target="_blank" rel="noopener noreferrer"
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-neutral-900">
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
                     <LinkFavicon origin={origin} open={open} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{label}</span>
-                      <span className="block truncate text-xs text-neutral-600">{link.url}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{link.url}</span>
                     </span>
                     <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                   {!document.isArchived && (
-                    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 hover:bg-yellow-200 hover:text-neutral-900"
+                    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
                       aria-label={`Remove ${label}`}
                       onClick={() => void vault.removeLink({ id: document._id, linkId: link.id }).catch(notifyVaultError)}>
                       <Trash2 className="size-4" aria-hidden="true" />
