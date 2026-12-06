@@ -82,12 +82,12 @@ export function SpaceLinks({ document, open, onClose }: {
             }
           }}
           className={cn(
-            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pt-9 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
+            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pr-10 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
             open ? "translate-x-0" : "translate-x-full",
           )}
         >
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Hide space links"
-            className="absolute right-2 top-1 size-7 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:pointer-events-auto [@media(hover:hover)]:focus-visible:opacity-100">
+            className="absolute right-2 top-[26px] size-7 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:pointer-events-auto [@media(hover:hover)]:focus-visible:opacity-100">
             <ChevronsRight className="size-4" aria-hidden="true" />
           </Button>
 
