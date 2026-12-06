@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsLeft, ExternalLink, Globe, Plus, Trash2 } from "lucide-react";
+import { ChevronsRight, ExternalLink, Globe, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
@@ -80,7 +80,7 @@ export function SpaceLinks({ document, open, onClose }: {
         >
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Hide space links"
             className="absolute right-2 top-1 size-7 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:pointer-events-auto [@media(hover:hover)]:focus-visible:opacity-100">
-            <ChevronsLeft className="size-4" aria-hidden="true" />
+            <ChevronsRight className="size-4" aria-hidden="true" />
           </Button>
 
           {!document.isArchived && (
