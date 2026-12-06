@@ -82,40 +82,14 @@ export function SpaceLinks({ document, open, onClose }: {
             }
           }}
           className={cn(
-            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
+            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pt-9 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
             open ? "translate-x-0" : "translate-x-full",
-            document.isArchived && "pt-9",
           )}
         >
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Hide space links"
             className="absolute right-2 top-1 size-7 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:pointer-events-auto [@media(hover:hover)]:focus-visible:opacity-100">
             <ChevronsRight className="size-4" aria-hidden="true" />
           </Button>
-
-          {!document.isArchived && (
-            <Button ref={addButton} type="button" variant="outline" size="icon" className="mb-3 size-7"
-              aria-label="Toggle add link form" aria-expanded={showForm} aria-controls="space-link-form"
-              onClick={() => setShowForm((visible) => !visible)}>
-              <Plus className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-          {!document.isArchived && (
-            <form id="space-link-form" onSubmit={addLink} hidden={!showForm}
-              className={cn("mb-3 gap-1.5", showForm && "grid")}>
-              <label htmlFor="space-link-url" className="text-xs font-medium">Link URL</label>
-              <Input ref={urlInput} id="space-link-url" type="url" placeholder="https://example.com" value={url}
-                onChange={(event) => setUrl(event.target.value)} required maxLength={4096}
-                aria-describedby={error ? "space-link-error" : undefined} />
-              <label htmlFor="space-link-title" className="text-xs font-medium">Label (optional)</label>
-              <Input id="space-link-title" placeholder="Project reference" value={title}
-                onChange={(event) => setTitle(event.target.value)} maxLength={120} />
-              {error && <p id="space-link-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-              <Button type="submit" size="sm" variant="outline" className="mt-1 justify-self-start" disabled={saving}>
-                <Plus className="mr-1 size-4" aria-hidden="true" />
-                {saving ? "Saving…" : "Add link"}
-              </Button>
-            </form>
-          )}
 
           {document.links.length === 0 && (
             <p className="text-xs text-muted-foreground">
@@ -149,6 +123,32 @@ export function SpaceLinks({ document, open, onClose }: {
               );
             })}
           </ul>
+          {!document.isArchived && (
+            <div className="mt-2 rounded-md border border-dashed border-muted-foreground/50 bg-card/50">
+              <Button ref={addButton} type="button" variant="ghost"
+                className="h-auto min-h-14 w-full flex-col gap-1 py-2 text-xs text-muted-foreground"
+                aria-expanded={showForm} aria-controls="space-link-form"
+                onClick={() => setShowForm((visible) => !visible)}>
+                <Plus className="size-4" aria-hidden="true" />
+                Add new link
+              </Button>
+              <form id="space-link-form" onSubmit={addLink} hidden={!showForm}
+                className={cn("gap-1.5 px-3 pb-3", showForm && "grid")}>
+                <label htmlFor="space-link-url" className="text-xs font-medium">Link URL</label>
+                <Input ref={urlInput} id="space-link-url" type="url" placeholder="https://example.com" value={url}
+                  onChange={(event) => setUrl(event.target.value)} required maxLength={4096}
+                  aria-describedby={error ? "space-link-error" : undefined} />
+                <label htmlFor="space-link-title" className="text-xs font-medium">Label (optional)</label>
+                <Input id="space-link-title" placeholder="Project reference" value={title}
+                  onChange={(event) => setTitle(event.target.value)} maxLength={120} />
+                {error && <p id="space-link-error" role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+                <Button type="submit" size="sm" variant="outline" className="mt-1 justify-self-start" disabled={saving}>
+                  <Plus className="mr-1 size-4" aria-hidden="true" />
+                  {saving ? "Saving…" : "Add link"}
+                </Button>
+              </form>
+            </div>
+          )}
         </aside>
       </div>
     </div>
