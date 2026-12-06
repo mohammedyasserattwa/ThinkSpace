@@ -87,8 +87,9 @@ export function SpaceLinks({ document, open, onClose }: {
           )}
         >
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Hide space links"
-            className="absolute right-2 top-[26px] size-7 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:pointer-events-auto [@media(hover:hover)]:focus-visible:opacity-100">
-            <ChevronsRight className="size-4" aria-hidden="true" />
+            className="group/collapse absolute inset-y-0 right-0 h-auto w-10 cursor-pointer items-start rounded-none px-0 pt-8 hover:bg-accent/50">
+            <ChevronsRight aria-hidden="true"
+              className="size-4 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible/collapse:opacity-100" />
           </Button>
 
           {document.links.length === 0 && (
