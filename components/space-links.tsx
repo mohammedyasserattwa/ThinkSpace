@@ -73,7 +73,7 @@ export function SpaceLinks({ document, open, onClose }: {
             }
           }}
           className={cn(
-            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 bg-card p-3 text-card-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
+            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
             open ? "translate-x-0" : "translate-x-full",
             document.isArchived && "pt-9",
           )}
