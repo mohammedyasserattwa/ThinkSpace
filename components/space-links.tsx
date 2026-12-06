@@ -147,16 +147,18 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
   return (
     <div className="relative shrink-0">
       {!open && (
-        <Button ref={opener} type="button" variant="outline" size="icon"
-          className="absolute right-0 top-3 z-20 size-11 rounded-r-none rounded-l-xl border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]"
+        <Button ref={opener} type="button" variant="ghost" size="icon"
+          className="peer absolute right-0 top-3 z-20 h-11 w-11 justify-start rounded-none p-0 hover:bg-transparent transition-[width] duration-300 ease-out motion-reduce:transition-none md:[@media(hover:hover)]:hover:w-[3.75rem]"
           aria-label="Space links" aria-controls="space-links" aria-expanded={false}
           onClick={() => setOpen(true)}>
-          <Link2 className="size-5" aria-hidden="true" />
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-l-xl border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]">
+            <Link2 className="size-5" aria-hidden="true" />
+          </span>
         </Button>
       )}
       <div className={cn(
-        "grid shrink-0 overflow-hidden transition-[grid-template-rows,width] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr]",
-        open ? "grid-rows-[1fr] md:w-[22.25rem]" : "grid-rows-[0fr] md:w-0",
+        "grid shrink-0 overflow-hidden transition-[grid-template-rows,width,margin-left] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr] md:justify-end",
+        open ? "grid-rows-[1fr] md:w-[22.25rem]" : "grid-rows-[0fr] md:w-0 md:[@media(hover:hover)]:peer-hover:-ml-4 md:[@media(hover:hover)]:peer-hover:w-4 md:[@media(hover:hover)]:peer-hover:[--links-peek:1rem]",
       )}>
         <div className="min-h-0 overflow-hidden pl-11 md:w-[22.25rem]">
           <aside
@@ -173,7 +175,7 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
             }}
             className={cn(
               "relative my-3 min-h-64 rounded-bl-lg border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
-              open ? "translate-x-0" : "translate-x-full",
+              open ? "translate-x-0" : "translate-x-[calc(100%_-_var(--links-peek,0px))]",
             )}
           >
             <Button type="button" variant="outline" size="icon" onClick={closePanel}
