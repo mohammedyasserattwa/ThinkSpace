@@ -85,10 +85,10 @@ function LinkDraft({ documentId, onDone }: {
         <LinkFavicon />
         <div className="min-w-0 flex-1">
           <Input aria-label="Link title" placeholder="Link title" value={title}
-            className="h-7 border-transparent bg-transparent px-1 font-semibold focus-visible:ring-1 focus-visible:ring-offset-0"
+            className="h-7 border-transparent bg-transparent px-1 font-semibold focus:bg-accent/50 focus-visible:ring-0 focus-visible:ring-offset-0"
             onChange={(event) => setTitle(event.target.value)} maxLength={120} readOnly={saving} />
           <Input ref={urlInput} aria-label="Link URL" type="url" placeholder="https://example.com" value={url}
-            className="h-7 border-transparent bg-transparent px-1 md:text-xs focus-visible:ring-1 focus-visible:ring-offset-0"
+            className="h-7 border-transparent bg-transparent px-1 md:text-xs focus:bg-accent/50 focus-visible:ring-0 focus-visible:ring-offset-0"
             onChange={(event) => {
               setUrl(event.target.value);
               setError("");
