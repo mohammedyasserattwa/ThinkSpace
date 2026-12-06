@@ -156,9 +156,9 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
       )}
       <div className={cn(
         "grid shrink-0 overflow-hidden transition-[grid-template-rows,width] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr]",
-        open ? "grid-rows-[1fr] md:w-80" : "grid-rows-[0fr] md:w-0",
+        open ? "grid-rows-[1fr] md:w-[22.25rem]" : "grid-rows-[0fr] md:w-0",
       )}>
-        <div className="min-h-0 overflow-hidden pl-4 md:w-80 md:pl-2">
+        <div className="min-h-0 overflow-hidden pl-11 md:w-[22.25rem]">
           <aside
             id="space-links"
             ref={panel}
@@ -172,10 +172,15 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
               }
             }}
             className={cn(
-              "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pr-10 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
+              "group relative my-3 min-h-64 rounded-bl-lg border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pr-10 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
               open ? "translate-x-0" : "translate-x-full",
             )}
           >
+            <Button type="button" variant="outline" size="icon" onClick={closePanel}
+              aria-label="Collapse space links"
+              className="absolute -left-11 -top-0.5 h-11 w-[46px] rounded-l-xl rounded-r-none border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]">
+              <Link2 className="size-5" aria-hidden="true" />
+            </Button>
             <Button type="button" variant="ghost" size="icon" onClick={closePanel} aria-label="Hide space links"
               className="group/collapse absolute inset-y-0 right-0 h-auto w-10 cursor-pointer items-start rounded-none px-0 pt-8 hover:bg-accent/50">
               <ChevronsRight aria-hidden="true"
