@@ -325,12 +325,14 @@ test("legacy encrypted pages without sticky data still open and can add stickies
   const legacy = decodeJson(await decrypt(key, snapshot.documents[0].payload, `document:${id}`));
   delete legacy.stickyNotes;
   delete legacy.links;
+  delete legacy.secrets;
   await db.write({ documents: [{
     id, payload: await encrypt(key, encodeJson(legacy), `document:${id}`),
   }] });
   await vault.unlock(passphrase);
   assert.deepEqual(vault.getSnapshot().documents[0].stickyNotes, []);
   assert.deepEqual(vault.getSnapshot().documents[0].links, []);
+  assert.deepEqual(vault.getSnapshot().documents[0].secrets, []);
   const stickyId = await vault.addStickyNote({ id });
   assert.equal(vault.getSnapshot().documents[0].stickyNotes[0].id, stickyId);
   assert.equal(vault.getSnapshot().documents[0].title, "Legacy page");
@@ -385,4 +387,27 @@ test("page links are validated, isolated, and included in encrypted backups", as
   assert.equal(page().links[0].color, undefined);
   await restored.removeLink({ id, linkId: page().links[0].id });
   assert.equal(page().links.length, 1);
+});
+
+test("page secrets survive encrypted backups and preserve their exact value", async (t) => {
+  const { vault } = await fixture(t);
+  await vault.unlock(passphrase);
+  const id = await vault.create({ title: "Credentials page" });
+  const otherId = await vault.create({ title: "Unrelated page" });
+  const secret = { title: "Example credential", value: "  secret fixture\nwith spacing  ", color: "mint" };
+  await vault.addSecret({ id, ...secret });
+  const backup = await vault.exportBackup();
+  assert.ok(!backup.includes(secret.title));
+  assert.ok(!backup.includes("secret fixture"));
+  await vault.lock();
+
+  const restored = (await fixture(t)).vault;
+  await restored.restoreBackup(backup);
+  await restored.unlock(passphrase);
+  const page = () => restored.getSnapshot().documents.find((document) => document._id === id);
+  const { id: secretId, ...saved } = page().secrets[0];
+  assert.deepEqual(saved, secret);
+  assert.deepEqual(restored.getSnapshot().documents.find((document) => document._id === otherId).secrets, []);
+  await restored.removeSecret({ id, secretId });
+  assert.deepEqual(page().secrets, []);
 });

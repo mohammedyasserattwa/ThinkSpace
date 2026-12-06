@@ -6,6 +6,15 @@ import { VaultDatabase, type EncryptedFile, type VaultMetadata } from "./vault-d
 import { stickyNoteSchema, type StickyNoteData } from "./sticky-notes";
 import { linkColorSchema, spaceLinkSchema, type LinkColor } from "./space-links";
 
+const spaceSecretSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(1).max(120),
+  value: z.string().min(1).max(16384),
+  color: linkColorSchema.optional(),
+});
+
+export type SpaceSecret = z.infer<typeof spaceSecretSchema>;
+
 const documentSchema = z.object({
   _id: z.string().uuid(),
   _creationTime: z.number(),
@@ -17,6 +26,7 @@ const documentSchema = z.object({
   isArchived: z.boolean(),
   stickyNotes: z.array(stickyNoteSchema).default([]),
   links: z.array(spaceLinkSchema).default([]),
+  secrets: z.array(spaceSecretSchema).default([]),
 });
 
 export type LocalDocument = z.infer<typeof documentSchema>;
@@ -248,6 +258,7 @@ export class LocalVault {
       title: args.title, parentDocument: args.parentDocument, isArchived: false,
       stickyNotes: [],
       links: [],
+      secrets: [],
     };
     await this.save([document]);
     return document._id;
@@ -335,6 +346,26 @@ export class LocalVault {
       if (document.isArchived) throw new Error("Restore this page before changing its links.");
       const links = document.links.filter((link) => link.id !== linkId);
       if (links.length !== document.links.length) await this.save([{ ...document, links }]);
+    });
+
+  addSecret = async ({ id, title, value, color }: {
+    id: string; title: string; value: string; color?: LinkColor;
+  }) => {
+    const result = spaceSecretSchema.safeParse({ id: crypto.randomUUID(), title, value, color });
+    if (!result.success) throw new Error("Enter a title and secret within the field limits.");
+    await this.mutate(async () => {
+      const document = this.find(id);
+      if (document.isArchived) throw new Error("Restore this page before changing its secrets.");
+      await this.save([{ ...document, secrets: [...document.secrets, result.data] }]);
+    });
+  };
+
+  removeSecret = ({ id, secretId }: { id: string; secretId: string }) =>
+    this.mutate(async () => {
+      const document = this.find(id);
+      if (document.isArchived) throw new Error("Restore this page before changing its secrets.");
+      const secrets = document.secrets.filter((secret) => secret.id !== secretId);
+      if (secrets.length !== document.secrets.length) await this.save([{ ...document, secrets }]);
     });
 
   private descendants(id: string) {

@@ -1,8 +1,8 @@
 "use client";
 
-import { Globe } from "lucide-react";
+import { Check, Globe } from "lucide-react";
 import { useState } from "react";
-import type { LinkColor } from "@/lib/space-links";
+import { linkColorSchema, type LinkColor } from "@/lib/space-links";
 import { cn } from "@/lib/utils";
 
 export const linkColors = {
@@ -32,5 +32,27 @@ export function LinkFavicon({ origin, compact = false }: { origin?: string; comp
           onError={() => setStatus("unavailable")} />
       )}
     </span>
+  );
+}
+
+export function LinkColorChoices({ color, disabled, onSelect }: {
+  color?: LinkColor;
+  disabled?: boolean;
+  onSelect: (color: LinkColor) => void;
+}) {
+  return (
+    <div role="group" aria-label="Link color" className="flex flex-wrap gap-0.5 px-1 pb-1">
+      {linkColorSchema.options.map((option) => (
+        <button key={option} type="button" title={linkColors[option].label}
+          aria-label={linkColors[option].label} aria-pressed={color === option} disabled={disabled}
+          className="flex size-6 items-center justify-center rounded-md hover:bg-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => onSelect(option)}>
+          <span className={cn("flex size-5 items-center justify-center rounded border border-black/15 text-neutral-900", linkColors[option].swatch)}>
+            {color === option && <Check className="size-3" aria-hidden="true" />}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }

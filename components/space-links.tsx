@@ -1,36 +1,15 @@
 "use client";
 
-import { Check, ExternalLink, Link2, Palette, Plus, Trash2, X } from "lucide-react";
+import { ExternalLink, KeyRound, Link2, Palette, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LocalDocument } from "@/lib/local-vault";
-import { linkColorSchema, type LinkColor } from "@/lib/space-links";
+import type { LinkColor } from "@/lib/space-links";
 import { cn } from "@/lib/utils";
-import { LinkFavicon, linkColors } from "@/components/space-link-visuals";
-
-function LinkColorChoices({ color, disabled, onSelect }: {
-  color?: LinkColor;
-  disabled?: boolean;
-  onSelect: (color: LinkColor) => void;
-}) {
-  return (
-    <div role="group" aria-label="Link color" className="flex flex-wrap gap-0.5 px-1 pb-1">
-      {linkColorSchema.options.map((option) => (
-        <button key={option} type="button" title={linkColors[option].label}
-          aria-label={linkColors[option].label} aria-pressed={color === option} disabled={disabled}
-          className="flex size-6 items-center justify-center rounded-md hover:bg-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => onSelect(option)}>
-          <span className={cn("flex size-5 items-center justify-center rounded border border-black/15 text-neutral-900", linkColors[option].swatch)}>
-            {color === option && <Check className="size-3" aria-hidden="true" />}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
+import { LinkColorChoices, LinkFavicon, linkColors } from "@/components/space-link-visuals";
+import { SpaceSecrets } from "@/components/space-secrets";
 
 function LinkDraft({ documentId, onDone }: {
   documentId: string;
@@ -122,6 +101,7 @@ function LinkDraft({ documentId, onDone }: {
 export function SpaceLinks({ document }: { document: LocalDocument }) {
   const { vault } = useVault();
   const [open, setOpen] = useState(false);
+  const [section, setSection] = useState<"links" | "secrets">("links");
   const opener = useRef<HTMLButtonElement>(null);
   const restoreOpenerFocus = useRef(false);
   const panel = useRef<HTMLElement>(null);
@@ -195,70 +175,85 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
               className="absolute -left-11 -top-0.5 h-11 w-[46px] rounded-l-xl rounded-r-none border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]">
               <Link2 className="size-5" aria-hidden="true" />
             </Button>
-            {document.links.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                No links saved to this page yet.
-              </p>
-            )}
-            <ul className="max-h-64 space-y-2 overflow-y-auto p-0.5">
-              {document.links.map((link) => {
-                const { origin, hostname } = new URL(link.url);
-                const label = link.title || hostname;
-                return (
-                  <li key={link.id} className={cn("flex flex-wrap items-center rounded-md border border-border pr-1 text-card-foreground shadow-sm", link.color ? linkColors[link.color].card : "bg-card")}>
-                    <a href={link.url} target="_blank" rel="noopener noreferrer"
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
-                      <LinkFavicon origin={open ? origin : undefined} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{label}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{link.url}</span>
-                      </span>
-                      <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </a>
-                    {!document.isArchived && (
-                      <>
-                        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
-                          aria-label={`Change color for ${label}`} aria-expanded={paletteLinkId === link.id}
-                          onClick={() => setPaletteLinkId((current) => current === link.id ? undefined : link.id)}>
-                          <Palette className="size-4" aria-hidden="true" />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
-                          aria-label={`Remove ${label}`}
-                          onClick={() => void vault.removeLink({ id: document._id, linkId: link.id }).catch(notifyVaultError)}>
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                        {paletteLinkId === link.id && (
-                          <div className="basis-full">
-                            <LinkColorChoices color={link.color}
-                              onSelect={(color) => void vault.toggleLinkColor({ id: document._id, linkId: link.id, color }).catch(notifyVaultError)} />
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {!document.isArchived && (
-              <div className="mt-2 space-y-2">
-                {draftIds.map((id) => (
-                  <LinkDraft key={id} documentId={document._id}
-                    onDone={(restoreFocus) => removeDraft(id, restoreFocus)} />
-                ))}
-                <div className="rounded-md border border-border bg-card text-card-foreground shadow-sm">
-                  <Button ref={addButton} type="button" variant="ghost"
-                    className="min-h-14 w-full gap-1.5 text-xs text-muted-foreground"
-                    onClick={() => {
-                      const id = crypto.randomUUID();
-                      setDraftIds((ids) => [...ids, id]);
-                    }}>
-                    <Plus className="size-4" aria-hidden="true" />
-                    Add new link
-                  </Button>
+            <div role="group" aria-label="Page resources" className="mb-2 flex gap-1">
+              <Button type="button" size="sm" variant={section === "links" ? "secondary" : "ghost"}
+                aria-pressed={section === "links"} onClick={() => setSection("links")}>
+                <Link2 className="mr-1 size-4" aria-hidden="true" />
+                Links
+              </Button>
+              <Button type="button" size="sm" variant={section === "secrets" ? "secondary" : "ghost"}
+                aria-pressed={section === "secrets"} onClick={() => setSection("secrets")}>
+                <KeyRound className="mr-1 size-4" aria-hidden="true" />
+                Secrets
+              </Button>
+            </div>
+            {open && section === "secrets" && <SpaceSecrets document={document} />}
+            <div hidden={section !== "links"}>
+              {document.links.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  No links saved to this page yet.
+                </p>
+              )}
+              <ul className="max-h-64 space-y-2 overflow-y-auto p-0.5">
+                {document.links.map((link) => {
+                  const { origin, hostname } = new URL(link.url);
+                  const label = link.title || hostname;
+                  return (
+                    <li key={link.id} className={cn("flex flex-wrap items-center rounded-md border border-border pr-1 text-card-foreground shadow-sm", link.color ? linkColors[link.color].card : "bg-card")}>
+                      <a href={link.url} target="_blank" rel="noopener noreferrer"
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
+                        <LinkFavicon origin={open ? origin : undefined} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{label}</span>
+                          <span className="block truncate text-xs text-muted-foreground">{link.url}</span>
+                        </span>
+                        <ExternalLink className="size-4 shrink-0" aria-hidden="true" />
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                      {!document.isArchived && (
+                        <>
+                          <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
+                            aria-label={`Change color for ${label}`} aria-expanded={paletteLinkId === link.id}
+                            onClick={() => setPaletteLinkId((current) => current === link.id ? undefined : link.id)}>
+                            <Palette className="size-4" aria-hidden="true" />
+                          </Button>
+                          <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
+                            aria-label={`Remove ${label}`}
+                            onClick={() => void vault.removeLink({ id: document._id, linkId: link.id }).catch(notifyVaultError)}>
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                          {paletteLinkId === link.id && (
+                            <div className="basis-full">
+                              <LinkColorChoices color={link.color}
+                                onSelect={(color) => void vault.toggleLinkColor({ id: document._id, linkId: link.id, color }).catch(notifyVaultError)} />
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {!document.isArchived && (
+                <div className="mt-2 space-y-2">
+                  {draftIds.map((id) => (
+                    <LinkDraft key={id} documentId={document._id}
+                      onDone={(restoreFocus) => removeDraft(id, restoreFocus)} />
+                  ))}
+                  <div className="rounded-md border border-border bg-card text-card-foreground shadow-sm">
+                    <Button ref={addButton} type="button" variant="ghost"
+                      className="min-h-14 w-full gap-1.5 text-xs text-muted-foreground"
+                      onClick={() => {
+                        const id = crypto.randomUUID();
+                        setDraftIds((ids) => [...ids, id]);
+                      }}>
+                      <Plus className="size-4" aria-hidden="true" />
+                      Add new link
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </aside>
         </div>
       </div>
