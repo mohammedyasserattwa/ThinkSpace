@@ -3,8 +3,8 @@
 import type { LocalDocument } from "@/lib/local-vault";
 import { IconPicker } from "./icon-picker";
 import { Button } from "./ui/button";
-import { ImageIcon, Smile, StickyNote, X } from "lucide-react";
-import { ElementRef, useRef, useState } from "react";
+import { ImageIcon, Link2, Smile, StickyNote, X } from "lucide-react";
+import { ElementRef, useRef, useState, type Ref } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import TextareaAutosize from "react-textarea-autosize";
 import { useCoverImage } from "@/hooks/use-cover-image";
@@ -17,6 +17,9 @@ interface ToolbarProps {
     initialData: LocalDocument;
     onAddSticky: () => void;
     isAddingSticky: boolean;
+    linksOpen: boolean;
+    linksToggleRef: Ref<HTMLButtonElement>;
+    onToggleLinks: () => void;
     preview?: boolean;
 }
 
@@ -25,6 +28,9 @@ export const Toolbar = ({
     initialData,
     onAddSticky,
     isAddingSticky,
+    linksOpen,
+    linksToggleRef,
+    onToggleLinks,
     preview,
 }: ToolbarProps) => {
     const inputRef = useRef<ElementRef<"textarea">>(null);
@@ -125,6 +131,13 @@ export const Toolbar = ({
               onClick={onAddSticky} disabled={isAddingSticky}>
               <StickyNote className="h-4 w-4 mr-2" aria-hidden="true" />
               Add sticky note
+            </Button>
+          )}
+          {!preview && (
+            <Button ref={linksToggleRef} className="text-muted-foreground text-xs" variant="outline" size="sm"
+              onClick={onToggleLinks} aria-expanded={linksOpen} aria-controls="space-links">
+              <Link2 className="mr-2 size-4" aria-hidden="true" />
+              {linksOpen ? "Hide links" : "Space links"}
             </Button>
           )}
           {!initialData.coverImage && !preview && (

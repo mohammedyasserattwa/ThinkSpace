@@ -4,6 +4,7 @@ import {
 } from "./vault-crypto";
 import { VaultDatabase, type EncryptedFile, type VaultMetadata } from "./vault-db";
 import { stickyNoteSchema, type StickyNoteData } from "./sticky-notes";
+import { spaceLinkSchema } from "./space-links";
 
 const documentSchema = z.object({
   _id: z.string().uuid(),
@@ -15,6 +16,7 @@ const documentSchema = z.object({
   icon: z.string().optional(),
   isArchived: z.boolean(),
   stickyNotes: z.array(stickyNoteSchema).default([]),
+  links: z.array(spaceLinkSchema).default([]),
 });
 
 export type LocalDocument = z.infer<typeof documentSchema>;
@@ -245,6 +247,7 @@ export class LocalVault {
       _id: crypto.randomUUID(), _creationTime: Date.now(),
       title: args.title, parentDocument: args.parentDocument, isArchived: false,
       stickyNotes: [],
+      links: [],
     };
     await this.save([document]);
     return document._id;
@@ -298,6 +301,23 @@ export class LocalVault {
       await this.save([{
         ...document, stickyNotes: document.stickyNotes.filter((sticky) => sticky.id !== stickyId),
       }]);
+    });
+
+  addLink = ({ id, url, title = "" }: { id: string; url: string; title?: string }) =>
+    this.mutate(async () => {
+      const document = this.find(id);
+      if (document.isArchived) throw new Error("Restore this page before changing its links.");
+      const result = spaceLinkSchema.safeParse({ id: crypto.randomUUID(), url, title });
+      if (!result.success) throw new Error(result.error.issues[0].message);
+      await this.save([{ ...document, links: [...document.links, result.data] }]);
+    });
+
+  removeLink = ({ id, linkId }: { id: string; linkId: string }) =>
+    this.mutate(async () => {
+      const document = this.find(id);
+      if (document.isArchived) throw new Error("Restore this page before changing its links.");
+      const links = document.links.filter((link) => link.id !== linkId);
+      if (links.length !== document.links.length) await this.save([{ ...document, links }]);
     });
 
   private descendants(id: string) {

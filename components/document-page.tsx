@@ -6,6 +6,7 @@ import { Cover } from "@/components/cover";
 import { Toolbar } from "@/components/toolbar";
 import { notifyVaultError, useLocalDocument, useVault } from "@/components/providers/local-vault-provider";
 import { StickyNotes } from "@/components/sticky-notes";
+import { SpaceLinks } from "@/components/space-links";
 import { clampStickyPosition, STICKY_WIDTH } from "@/lib/sticky-notes";
 
 const Editor = dynamic(() => import("@/components/editor"), { ssr: false });
@@ -16,6 +17,8 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
     const [editorVersion, setEditorVersion] = useState(0);
     const [isAddingSticky, setIsAddingSticky] = useState(false);
     const [focusedStickyId, setFocusedStickyId] = useState<string>();
+    const [linksOpen, setLinksOpen] = useState(false);
+    const linksToggle = useRef<HTMLButtonElement>(null);
     const surfaceRef = useRef<HTMLDivElement>(null);
 
     const onChange = (content: string) => {
@@ -54,6 +57,9 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
                     initialData={document}
                     onAddSticky={addSticky}
                     isAddingSticky={isAddingSticky}
+                    linksOpen={linksOpen}
+                    linksToggleRef={linksToggle}
+                    onToggleLinks={() => setLinksOpen((open) => !open)}
                     onAIChange={async (content) => {
                         try {
                             await vault.update({ id: documentId, content });
@@ -70,6 +76,10 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
                         surfaceRef={surfaceRef} focusId={focusedStickyId} readOnly={document.isArchived} />
                 </div>
             </div>
+            <SpaceLinks document={document} open={linksOpen} onClose={() => {
+                setLinksOpen(false);
+                linksToggle.current?.focus({ preventScroll: true });
+            }} />
         </div>
     );
 };

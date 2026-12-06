@@ -324,11 +324,13 @@ test("legacy encrypted pages without sticky data still open and can add stickies
   const key = await deriveKey(passphrase, snapshot.metadata.salt);
   const legacy = decodeJson(await decrypt(key, snapshot.documents[0].payload, `document:${id}`));
   delete legacy.stickyNotes;
+  delete legacy.links;
   await db.write({ documents: [{
     id, payload: await encrypt(key, encodeJson(legacy), `document:${id}`),
   }] });
   await vault.unlock(passphrase);
   assert.deepEqual(vault.getSnapshot().documents[0].stickyNotes, []);
+  assert.deepEqual(vault.getSnapshot().documents[0].links, []);
   const stickyId = await vault.addStickyNote({ id });
   assert.equal(vault.getSnapshot().documents[0].stickyNotes[0].id, stickyId);
   assert.equal(vault.getSnapshot().documents[0].title, "Legacy page");
@@ -349,4 +351,33 @@ test("encrypted backups include sticky text and positions", async (t) => {
   assert.deepEqual(restored.getSnapshot().documents[0].stickyNotes, [{
     id: stickyId, text: "Encrypted backup reminder", x: 240, y: 100,
   }]);
+});
+
+test("page links are validated, isolated, and included in encrypted backups", async (t) => {
+  const { vault } = await fixture(t);
+  await vault.unlock(passphrase);
+  const id = await vault.create({ title: "References" });
+  const otherId = await vault.create({ title: "Other page" });
+  await assert.rejects(vault.addLink({ id, url: "javascript:alert(1)" }), /HTTP or HTTPS/);
+  await Promise.all([
+    vault.addLink({ id, url: "https://example.com/private", title: "Private reference" }),
+    vault.addLink({ id, url: "https://example.org" }),
+    vault.update({ id, title: "Reading list" }),
+  ]);
+  const backup = await vault.exportBackup();
+  assert.ok(!backup.includes("https://example.com/private"));
+  await vault.lock();
+
+  const restored = (await fixture(t)).vault;
+  await restored.restoreBackup(backup);
+  await restored.unlock(passphrase);
+  const page = () => restored.getSnapshot().documents.find((document) => document._id === id);
+  assert.equal(page().title, "Reading list");
+  assert.deepEqual(page().links.map(({ url, title }) => ({ url, title })), [
+    { url: "https://example.com/private", title: "Private reference" },
+    { url: "https://example.org/", title: "" },
+  ]);
+  assert.deepEqual(restored.getSnapshot().documents.find((document) => document._id === otherId).links, []);
+  await restored.removeLink({ id, linkId: page().links[0].id });
+  assert.equal(page().links.length, 1);
 });
