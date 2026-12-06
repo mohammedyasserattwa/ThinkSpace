@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Globe, Link2, Plus, Trash2, X } from "lucide-react";
+import { ChevronsLeft, ExternalLink, Globe, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
@@ -29,14 +29,14 @@ export function SpaceLinks({ document, open, onClose }: {
   onClose: () => void;
 }) {
   const { vault } = useVault();
-  const closeButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (open) closeButton.current?.focus({ preventScroll: true });
+    if (open) panel.current?.focus({ preventScroll: true });
   }, [open]);
 
   async function addLink(event: FormEvent<HTMLFormElement>) {
@@ -59,10 +59,12 @@ export function SpaceLinks({ document, open, onClose }: {
       "grid shrink-0 overflow-hidden transition-[grid-template-rows,width] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr]",
       open ? "grid-rows-[1fr] md:w-80" : "grid-rows-[0fr] md:w-0",
     )}>
-      <div className="min-h-0 overflow-hidden px-4 pb-0 md:w-80 md:pl-2">
+      <div className="min-h-0 overflow-hidden pl-4 md:w-80 md:pl-2">
         <aside
           id="space-links"
-          aria-labelledby="space-links-heading"
+          ref={panel}
+          aria-label="Space links"
+          tabIndex={-1}
           inert={!open}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -71,19 +73,15 @@ export function SpaceLinks({ document, open, onClose }: {
             }
           }}
           className={cn(
-            "my-3 min-h-64 rounded-[14px_9px_16px_8px] border-2 border-dotted border-muted-foreground/50 bg-card p-3 text-card-foreground shadow-md transition-transform duration-300 ease-out motion-reduce:transition-none",
+            "group relative my-3 min-h-64 rounded-[14px_0_0_8px] border-2 border-dotted border-muted-foreground/50 bg-card p-3 text-card-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
             open ? "translate-x-0" : "translate-x-full",
+            document.isArchived && "pt-9",
           )}
         >
-          <header className="mb-3 flex items-center justify-between gap-3 border-b border-border pb-2">
-            <div className="flex items-center gap-2">
-              <Link2 className="size-4 -rotate-12" aria-hidden="true" />
-              <h2 id="space-links-heading" className="text-sm font-semibold">Space links</h2>
-            </div>
-            <Button ref={closeButton} type="button" variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Hide space links">
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          </header>
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Hide space links"
+            className="absolute right-2 top-1 size-7 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:pointer-events-auto [@media(hover:hover)]:focus-visible:opacity-100">
+            <ChevronsLeft className="size-4" aria-hidden="true" />
+          </Button>
 
           {!document.isArchived && (
             <form onSubmit={addLink} className="mb-3 grid gap-1.5">
@@ -103,7 +101,7 @@ export function SpaceLinks({ document, open, onClose }: {
           )}
 
           {document.links.length === 0 && (
-            <p className="border-t border-dotted border-border pt-3 text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               No links saved to this page yet.
             </p>
           )}

@@ -69,12 +69,14 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
                         }
                     }}
                 />
-                <div className="flex flex-col md:flex-row">
-                    <SpaceLinks document={document} open={linksOpen} onClose={() => {
-                        setLinksOpen(false);
-                        linksToggle.current?.focus({ preventScroll: true });
-                    }} />
-                    <div ref={surfaceRef} className="relative min-h-[max(65vh,240px)] min-w-0 flex-1 md:order-first">
+            </div>
+            <div className="flex flex-col md:flex-row">
+                <SpaceLinks document={document} open={linksOpen} onClose={() => {
+                    setLinksOpen(false);
+                    linksToggle.current?.focus({ preventScroll: true });
+                }} />
+                <div className="min-w-0 flex-1 md:order-first">
+                    <div ref={surfaceRef} className="relative mx-auto min-h-[max(65vh,240px)] md:max-w-3xl lg:max-w-4xl">
                         <Editor key={`${documentId}:${editorVersion}`} documentId={documentId}
                             onChange={onChange} initialContent={document.content} editable={!document.isArchived} />
                         <StickyNotes documentId={documentId} notes={document.stickyNotes}
