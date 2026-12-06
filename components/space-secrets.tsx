@@ -139,7 +139,7 @@ export function SpaceSecrets({ document }: { document: LocalDocument }) {
   return (
     <>
       {document.secrets.length === 0 && <p className="text-xs text-muted-foreground">No secrets saved to this page yet.</p>}
-      <ul className="max-h-64 space-y-2 overflow-y-auto p-0.5">
+      <ul className="space-y-2 p-0.5">
         {document.secrets.map((secret) => (
           <SecretCard key={secret.id} secret={secret} onRemove={document.isArchived ? undefined : () => {
             void vault.removeSecret({ id: document._id, secretId: secret.id }).catch(notifyVaultError);
