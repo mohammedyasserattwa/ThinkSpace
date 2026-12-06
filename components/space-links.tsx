@@ -1,12 +1,43 @@
 "use client";
 
-import { ExternalLink, Globe, Link2, Plus, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Globe, Link2, Palette, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LocalDocument } from "@/lib/local-vault";
+import { linkColorSchema, type LinkColor } from "@/lib/space-links";
 import { cn } from "@/lib/utils";
+
+const linkColors = {
+  rose: { label: "Rose", swatch: "bg-rose-200", card: "bg-rose-100 dark:bg-rose-950" },
+  peach: { label: "Peach", swatch: "bg-orange-200", card: "bg-orange-100 dark:bg-orange-950" },
+  mint: { label: "Mint", swatch: "bg-emerald-200", card: "bg-emerald-100 dark:bg-emerald-950" },
+  sky: { label: "Sky", swatch: "bg-sky-200", card: "bg-sky-100 dark:bg-sky-950" },
+  lavender: { label: "Lavender", swatch: "bg-violet-200", card: "bg-violet-100 dark:bg-violet-950" },
+} satisfies Record<LinkColor, { label: string; swatch: string; card: string }>;
+
+function LinkColorChoices({ color, disabled, onSelect }: {
+  color?: LinkColor;
+  disabled?: boolean;
+  onSelect: (color: LinkColor) => void;
+}) {
+  return (
+    <div role="group" aria-label="Link color" className="flex flex-wrap gap-1 px-2 pb-1">
+      {linkColorSchema.options.map((option) => (
+        <button key={option} type="button" title={linkColors[option].label}
+          aria-label={linkColors[option].label} aria-pressed={color === option} disabled={disabled}
+          className="flex size-8 items-center justify-center rounded-md hover:bg-accent/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => onSelect(option)}>
+          <span className={cn("flex size-5 items-center justify-center rounded-full border border-black/15 text-neutral-900", linkColors[option].swatch)}>
+            {color === option && <Check className="size-3" aria-hidden="true" />}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function LinkFavicon({ origin }: { origin?: string }) {
   const [status, setStatus] = useState<"loading" | "loaded" | "unavailable">("loading");
@@ -37,6 +68,7 @@ function LinkDraft({ documentId, onDone }: {
   const errorId = useId();
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
+  const [color, setColor] = useState<LinkColor>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -50,7 +82,7 @@ function LinkDraft({ documentId, onDone }: {
     setSaving(true);
     setError("");
     try {
-      await vault.addLink({ id: documentId, url, title });
+      await vault.addLink({ id: documentId, url, title, color });
       onDone(Boolean(draft.current?.contains(window.document.activeElement)));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the link.");
@@ -66,7 +98,7 @@ function LinkDraft({ documentId, onDone }: {
 
   return (
     <div ref={draft} role="group" aria-label="New link" aria-busy={saving}
-      className="rounded-md border border-border bg-card p-2 text-card-foreground shadow-sm"
+      className={cn("rounded-md border border-border p-2 text-card-foreground shadow-sm", color ? linkColors[color].card : "bg-card")}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) void saveLink();
       }}
@@ -103,6 +135,8 @@ function LinkDraft({ documentId, onDone }: {
           <X className="size-4" aria-hidden="true" />
         </Button>
       </div>
+      <LinkColorChoices color={color} disabled={saving}
+        onSelect={(option) => setColor((current) => current === option ? undefined : option)} />
       <span id={helpId} className="sr-only">Press Enter or leave the card to save.</span>
       {error && <p id={errorId} role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{error}</p>}
     </div>
@@ -118,6 +152,7 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
   const addButton = useRef<HTMLButtonElement>(null);
   const restoreAddFocus = useRef(false);
   const [draftIds, setDraftIds] = useState<string[]>([]);
+  const [paletteLinkId, setPaletteLinkId] = useState<string>();
 
   useEffect(() => {
     if (open) panel.current?.focus({ preventScroll: true });
@@ -141,6 +176,7 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
 
   function closePanel() {
     restoreOpenerFocus.current = true;
+    setPaletteLinkId(undefined);
     setOpen(false);
   }
 
@@ -193,7 +229,7 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
                 const { origin, hostname } = new URL(link.url);
                 const label = link.title || hostname;
                 return (
-                  <li key={link.id} className="flex items-center rounded-md border border-border bg-card pr-1 text-card-foreground shadow-sm">
+                  <li key={link.id} className={cn("flex flex-wrap items-center rounded-md border border-border pr-1 text-card-foreground shadow-sm", link.color ? linkColors[link.color].card : "bg-card")}>
                     <a href={link.url} target="_blank" rel="noopener noreferrer"
                       className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
                       <LinkFavicon origin={open ? origin : undefined} />
@@ -205,11 +241,24 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                     {!document.isArchived && (
-                      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
-                        aria-label={`Remove ${label}`}
-                        onClick={() => void vault.removeLink({ id: document._id, linkId: link.id }).catch(notifyVaultError)}>
-                        <Trash2 className="size-4" aria-hidden="true" />
-                      </Button>
+                      <>
+                        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
+                          aria-label={`Change color for ${label}`} aria-expanded={paletteLinkId === link.id}
+                          onClick={() => setPaletteLinkId((current) => current === link.id ? undefined : link.id)}>
+                          <Palette className="size-4" aria-hidden="true" />
+                        </Button>
+                        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0"
+                          aria-label={`Remove ${label}`}
+                          onClick={() => void vault.removeLink({ id: document._id, linkId: link.id }).catch(notifyVaultError)}>
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                        {paletteLinkId === link.id && (
+                          <div className="basis-full">
+                            <LinkColorChoices color={link.color}
+                              onSelect={(color) => void vault.toggleLinkColor({ id: document._id, linkId: link.id, color }).catch(notifyVaultError)} />
+                          </div>
+                        )}
+                      </>
                     )}
                   </li>
                 );

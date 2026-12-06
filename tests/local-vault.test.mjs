@@ -360,7 +360,7 @@ test("page links are validated, isolated, and included in encrypted backups", as
   const otherId = await vault.create({ title: "Other page" });
   await assert.rejects(vault.addLink({ id, url: "javascript:alert(1)" }), /HTTP or HTTPS/);
   await Promise.all([
-    vault.addLink({ id, url: "https://example.com/private", title: "Private reference" }),
+    vault.addLink({ id, url: "https://example.com/private", title: "Private reference", color: "rose" }),
     vault.addLink({ id, url: "https://example.org" }),
     vault.update({ id, title: "Reading list" }),
   ]);
@@ -373,11 +373,16 @@ test("page links are validated, isolated, and included in encrypted backups", as
   await restored.unlock(passphrase);
   const page = () => restored.getSnapshot().documents.find((document) => document._id === id);
   assert.equal(page().title, "Reading list");
-  assert.deepEqual(page().links.map(({ url, title }) => ({ url, title })), [
-    { url: "https://example.com/private", title: "Private reference" },
-    { url: "https://example.org/", title: "" },
+  assert.deepEqual(page().links.map(({ url, title, color }) => ({ url, title, color })), [
+    { url: "https://example.com/private", title: "Private reference", color: "rose" },
+    { url: "https://example.org/", title: "", color: undefined },
   ]);
   assert.deepEqual(restored.getSnapshot().documents.find((document) => document._id === otherId).links, []);
+  const linkId = page().links[0].id;
+  await restored.toggleLinkColor({ id, linkId, color: "mint" });
+  assert.equal(page().links[0].color, "mint");
+  await restored.toggleLinkColor({ id, linkId, color: "mint" });
+  assert.equal(page().links[0].color, undefined);
   await restored.removeLink({ id, linkId: page().links[0].id });
   assert.equal(page().links.length, 1);
 });

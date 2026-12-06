@@ -13,10 +13,14 @@ const webUrl = z.string().trim().max(4096).transform((value, ctx) => {
   return z.NEVER;
 });
 
+export const linkColorSchema = z.enum(["rose", "peach", "mint", "sky", "lavender"]);
+export type LinkColor = z.infer<typeof linkColorSchema>;
+
 export const spaceLinkSchema = z.object({
   id: z.string().uuid(),
   url: webUrl,
   title: z.string().trim().max(120),
+  color: linkColorSchema.optional(),
 });
 
 export type SpaceLink = z.infer<typeof spaceLinkSchema>;

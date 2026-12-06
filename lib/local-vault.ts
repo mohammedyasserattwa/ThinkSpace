@@ -4,7 +4,7 @@ import {
 } from "./vault-crypto";
 import { VaultDatabase, type EncryptedFile, type VaultMetadata } from "./vault-db";
 import { stickyNoteSchema, type StickyNoteData } from "./sticky-notes";
-import { spaceLinkSchema } from "./space-links";
+import { linkColorSchema, spaceLinkSchema, type LinkColor } from "./space-links";
 
 const documentSchema = z.object({
   _id: z.string().uuid(),
@@ -303,13 +303,29 @@ export class LocalVault {
       }]);
     });
 
-  addLink = async ({ id, url, title = "" }: { id: string; url: string; title?: string }) => {
-    const result = spaceLinkSchema.safeParse({ id: crypto.randomUUID(), url, title });
+  addLink = async ({ id, url, title = "", color }: {
+    id: string; url: string; title?: string; color?: LinkColor;
+  }) => {
+    const result = spaceLinkSchema.safeParse({ id: crypto.randomUUID(), url, title, color });
     if (!result.success) throw new Error(result.error.issues[0].message);
     await this.mutate(async () => {
       const document = this.find(id);
       if (document.isArchived) throw new Error("Restore this page before changing its links.");
       await this.save([{ ...document, links: [...document.links, result.data] }]);
+    });
+  };
+
+  toggleLinkColor = async ({ id, linkId, color }: { id: string; linkId: string; color: LinkColor }) => {
+    const selected = linkColorSchema.parse(color);
+    await this.mutate(async () => {
+      const document = this.find(id);
+      if (document.isArchived) throw new Error("Restore this page before changing its links.");
+      const index = document.links.findIndex((link) => link.id === linkId);
+      if (index === -1) return;
+      const links = [...document.links];
+      const link = links[index];
+      links[index] = { ...link, color: link.color === selected ? undefined : selected };
+      await this.save([{ ...document, links }]);
     });
   };
 
