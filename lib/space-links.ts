@@ -13,7 +13,9 @@ const webUrl = z.string().trim().max(4096).transform((value, ctx) => {
   return z.NEVER;
 });
 
-export const linkColorSchema = z.enum(["rose", "peach", "mint", "sky", "lavender"]);
+export const linkColorSchema = z.enum([
+  "rose", "peach", "butter", "lime", "mint", "aqua", "sky", "lavender", "pink", "slate",
+]);
 export type LinkColor = z.infer<typeof linkColorSchema>;
 
 export const spaceLinkSchema = z.object({
