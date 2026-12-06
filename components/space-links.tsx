@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronsRight, ExternalLink, Globe, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,80 @@ function LinkFavicon({ origin }: { origin?: string }) {
   );
 }
 
+function LinkDraft({ documentId, onDone }: {
+  documentId: string;
+  onDone: (restoreFocus: boolean) => void;
+}) {
+  const { vault } = useVault();
+  const urlInput = useRef<HTMLInputElement>(null);
+  const draft = useRef<HTMLDivElement>(null);
+  const savingLink = useRef(false);
+  const helpId = useId();
+  const errorId = useId();
+  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    urlInput.current?.focus();
+  }, []);
+
+  async function saveLink() {
+    if (savingLink.current || !url.trim()) return;
+    savingLink.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await vault.addLink({ id: documentId, url, title });
+      onDone(Boolean(draft.current?.contains(window.document.activeElement)));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save the link.");
+    } finally {
+      savingLink.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div ref={draft} role="group" aria-label="New link" aria-busy={saving}
+      className="rounded-md border border-border bg-card p-2 text-card-foreground shadow-sm"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) void saveLink();
+      }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === "Enter") {
+          event.preventDefault();
+          void saveLink();
+        }
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          if (!savingLink.current) onDone(true);
+        }
+      }}>
+      <div className="flex items-center gap-2">
+        <LinkFavicon />
+        <div className="min-w-0 flex-1">
+          <Input aria-label="Link title" placeholder="Link title" value={title}
+            className="h-7 border-transparent bg-transparent px-1 font-semibold focus-visible:ring-1 focus-visible:ring-offset-0"
+            onChange={(event) => setTitle(event.target.value)} maxLength={120} readOnly={saving} />
+          <Input ref={urlInput} aria-label="Link URL" type="url" placeholder="https://example.com" value={url}
+            className="h-7 border-transparent bg-transparent px-1 md:text-xs focus-visible:ring-1 focus-visible:ring-offset-0"
+            onChange={(event) => {
+              setUrl(event.target.value);
+              setError("");
+            }} maxLength={4096} readOnly={saving}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${helpId} ${errorId}` : helpId} />
+        </div>
+      </div>
+      <span id={helpId} className="sr-only">Press Enter or leave the card to save.</span>
+      {error && <p id={errorId} role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{error}</p>}
+    </div>
+  );
+}
+
 export function SpaceLinks({ document, open, onClose }: {
   document: LocalDocument;
   open: boolean;
@@ -33,50 +107,23 @@ export function SpaceLinks({ document, open, onClose }: {
   const { vault } = useVault();
   const panel = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const urlInput = useRef<HTMLInputElement>(null);
-  const draft = useRef<HTMLDivElement>(null);
-  const savingLink = useRef(false);
   const restoreAddFocus = useRef(false);
-  const [showForm, setShowForm] = useState(false);
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [draftIds, setDraftIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (open) panel.current?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
-    if (open && showForm) urlInput.current?.focus({ preventScroll: true });
-    if (!showForm && restoreAddFocus.current) {
+    if (restoreAddFocus.current) {
       restoreAddFocus.current = false;
       if (open) addButton.current?.focus({ preventScroll: true });
     }
-  }, [open, showForm]);
+  }, [open, draftIds]);
 
-  function closeDraft(restoreFocus: boolean) {
-    restoreAddFocus.current = restoreFocus;
-    setUrl("");
-    setTitle("");
-    setError("");
-    setShowForm(false);
-  }
-
-  async function saveLink() {
-    if (savingLink.current || !url.trim()) return;
-    savingLink.current = true;
-    setSaving(true);
-    setError("");
-    try {
-      await vault.addLink({ id: document._id, url, title });
-      closeDraft(Boolean(draft.current?.contains(window.document.activeElement)));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save the link.");
-    } finally {
-      savingLink.current = false;
-      setSaving(false);
-    }
+  function removeDraft(id: string, restoreFocus: boolean) {
+    if (restoreFocus) restoreAddFocus.current = true;
+    setDraftIds((ids) => ids.filter((draftId) => draftId !== id));
   }
 
   return (
@@ -141,51 +188,22 @@ export function SpaceLinks({ document, open, onClose }: {
             })}
           </ul>
           {!document.isArchived && (
-            <div className="mt-2 rounded-md border border-border bg-card text-card-foreground shadow-sm">
-              {showForm ? (
-                <div ref={draft} role="group" aria-label="New link" aria-busy={saving}
-                  className="p-2"
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) void saveLink();
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.nativeEvent.isComposing) return;
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void saveLink();
-                    }
-                    if (event.key === "Escape") {
-                      event.stopPropagation();
-                      if (!savingLink.current) closeDraft(true);
-                    }
-                  }}>
-                  <div className="flex items-center gap-2">
-                    <LinkFavicon />
-                    <div className="min-w-0 flex-1">
-                      <Input aria-label="Link title" placeholder="Link title" value={title}
-                        className="h-7 border-transparent bg-transparent px-1 font-semibold focus-visible:ring-1 focus-visible:ring-offset-0"
-                        onChange={(event) => setTitle(event.target.value)} maxLength={120} readOnly={saving} />
-                      <Input ref={urlInput} aria-label="Link URL" type="url" placeholder="https://example.com" value={url}
-                        className="h-7 border-transparent bg-transparent px-1 md:text-xs focus-visible:ring-1 focus-visible:ring-offset-0"
-                        onChange={(event) => {
-                          setUrl(event.target.value);
-                          setError("");
-                        }} maxLength={4096} readOnly={saving}
-                        aria-invalid={Boolean(error)}
-                        aria-describedby={error ? "space-link-help space-link-error" : "space-link-help"} />
-                    </div>
-                  </div>
-                  <span id="space-link-help" className="sr-only">Press Enter or leave the card to save.</span>
-                  {error && <p id="space-link-error" role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{error}</p>}
-                </div>
-              ) : (
+            <div className="mt-2 space-y-2">
+              {draftIds.map((id) => (
+                <LinkDraft key={id} documentId={document._id}
+                  onDone={(restoreFocus) => removeDraft(id, restoreFocus)} />
+              ))}
+              <div className="rounded-md border border-border bg-card text-card-foreground shadow-sm">
                 <Button ref={addButton} type="button" variant="ghost"
                   className="min-h-14 w-full gap-1.5 text-xs text-muted-foreground"
-                  onClick={() => setShowForm(true)}>
+                  onClick={() => {
+                    const id = crypto.randomUUID();
+                    setDraftIds((ids) => [...ids, id]);
+                  }}>
                   <Plus className="size-4" aria-hidden="true" />
                   Add new link
                 </Button>
-              )}
+              </div>
             </div>
           )}
         </aside>
