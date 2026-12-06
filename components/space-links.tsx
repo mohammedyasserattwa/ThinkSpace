@@ -30,6 +30,9 @@ export function SpaceLinks({ document, open, onClose }: {
 }) {
   const { vault } = useVault();
   const panel = useRef<HTMLElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const urlInput = useRef<HTMLInputElement>(null);
+  const [showForm, setShowForm] = useState(false);
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [saving, setSaving] = useState(false);
@@ -39,6 +42,10 @@ export function SpaceLinks({ document, open, onClose }: {
     if (open) panel.current?.focus({ preventScroll: true });
   }, [open]);
 
+  useEffect(() => {
+    if (open && showForm) urlInput.current?.focus({ preventScroll: true });
+  }, [open, showForm]);
+
   async function addLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -47,6 +54,8 @@ export function SpaceLinks({ document, open, onClose }: {
       await vault.addLink({ id: document._id, url, title });
       setUrl("");
       setTitle("");
+      setShowForm(false);
+      addButton.current?.focus({ preventScroll: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the link.");
     } finally {
@@ -84,9 +93,17 @@ export function SpaceLinks({ document, open, onClose }: {
           </Button>
 
           {!document.isArchived && (
-            <form onSubmit={addLink} className="mb-3 grid gap-1.5">
+            <Button ref={addButton} type="button" variant="outline" size="icon" className="mb-3 size-7"
+              aria-label="Toggle add link form" aria-expanded={showForm} aria-controls="space-link-form"
+              onClick={() => setShowForm((visible) => !visible)}>
+              <Plus className="size-4" aria-hidden="true" />
+            </Button>
+          )}
+          {!document.isArchived && (
+            <form id="space-link-form" onSubmit={addLink} hidden={!showForm}
+              className={cn("mb-3 gap-1.5", showForm && "grid")}>
               <label htmlFor="space-link-url" className="text-xs font-medium">Link URL</label>
-              <Input id="space-link-url" type="url" placeholder="https://example.com" value={url}
+              <Input ref={urlInput} id="space-link-url" type="url" placeholder="https://example.com" value={url}
                 onChange={(event) => setUrl(event.target.value)} required maxLength={4096}
                 aria-describedby={error ? "space-link-error" : undefined} />
               <label htmlFor="space-link-title" className="text-xs font-medium">Label (optional)</label>
