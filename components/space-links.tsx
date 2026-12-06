@@ -124,7 +124,7 @@ export function SpaceLinks({ document, open, onClose }: {
             })}
           </ul>
           {!document.isArchived && (
-            <div className="mt-2 rounded-md border border-dashed border-muted-foreground/50 bg-card/50">
+            <div className="mt-2 rounded-md border border-border bg-card text-card-foreground shadow-sm">
               <Button ref={addButton} type="button" variant="ghost"
                 className="h-auto min-h-14 w-full flex-col gap-1 py-2 text-xs text-muted-foreground"
                 aria-expanded={showForm} aria-controls="space-link-form"
