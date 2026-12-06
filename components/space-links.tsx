@@ -110,7 +110,7 @@ export function SpaceLinks({ document, open, onClose }: {
               const { origin, hostname } = new URL(link.url);
               const label = link.title || hostname;
               return (
-                <li key={link.id} className="flex items-center rounded-md border border-border bg-secondary pr-1 text-secondary-foreground shadow-sm">
+                <li key={link.id} className="flex items-center rounded-md border border-border bg-card pr-1 text-card-foreground shadow-sm">
                   <a href={link.url} target="_blank" rel="noopener noreferrer"
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-md p-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring">
                     <LinkFavicon origin={origin} open={open} />
