@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsRight, ExternalLink, Globe, Link2, Plus, Trash2, X } from "lucide-react";
+import { ExternalLink, Globe, Link2, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
@@ -172,7 +172,7 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
               }
             }}
             className={cn(
-              "group relative my-3 min-h-64 rounded-bl-lg border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 pr-10 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
+              "relative my-3 min-h-64 rounded-bl-lg border-2 border-r-0 border-dashed border-muted-foreground/50 p-3 text-foreground shadow-md outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
               open ? "translate-x-0" : "translate-x-full",
             )}
           >
@@ -181,12 +181,6 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
               className="absolute -left-11 -top-0.5 h-11 w-[46px] rounded-l-xl rounded-r-none border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]">
               <Link2 className="size-5" aria-hidden="true" />
             </Button>
-            <Button type="button" variant="ghost" size="icon" onClick={closePanel} aria-label="Hide space links"
-              className="group/collapse absolute inset-y-0 right-0 h-auto w-10 cursor-pointer items-start rounded-none px-0 pt-8 hover:bg-accent/50">
-              <ChevronsRight aria-hidden="true"
-                className="size-4 transition-opacity motion-reduce:transition-none [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible/collapse:opacity-100" />
-            </Button>
-
             {document.links.length === 0 && (
               <p className="text-xs text-muted-foreground">
                 No links saved to this page yet.
