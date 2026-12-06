@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsRight, ExternalLink, Globe, Plus, Trash2 } from "lucide-react";
+import { ChevronsRight, ExternalLink, Globe, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,10 @@ function LinkDraft({ documentId, onDone }: {
     }
   }
 
+  function cancelDraft() {
+    if (!savingLink.current) onDone(true);
+  }
+
   return (
     <div ref={draft} role="group" aria-label="New link" aria-busy={saving}
       className="rounded-md border border-border bg-card p-2 text-card-foreground shadow-sm"
@@ -68,13 +72,13 @@ function LinkDraft({ documentId, onDone }: {
       }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
-        if (event.key === "Enter") {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
           event.preventDefault();
           void saveLink();
         }
         if (event.key === "Escape") {
           event.stopPropagation();
-          if (!savingLink.current) onDone(true);
+          cancelDraft();
         }
       }}>
       <div className="flex items-center gap-2">
@@ -92,6 +96,12 @@ function LinkDraft({ documentId, onDone }: {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? `${helpId} ${errorId}` : helpId} />
         </div>
+        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground"
+          aria-label="Cancel link draft" title="Cancel" disabled={saving}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={cancelDraft}>
+          <X className="size-4" aria-hidden="true" />
+        </Button>
       </div>
       <span id={helpId} className="sr-only">Press Enter or leave the card to save.</span>
       {error && <p id={errorId} role="alert" className="mt-1 text-xs text-red-700 dark:text-red-400">{error}</p>}
