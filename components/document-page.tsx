@@ -65,7 +65,7 @@ const DocumentPage = ({ documentId }: { documentId: string }) => {
                     }}
                 />
             </div>
-            <div className="flex flex-col md:flex-row">
+            <div className="flex flex-col overflow-x-clip md:flex-row">
                 <SpaceLinks document={document} />
                 <div className="min-w-0 flex-1 md:order-first">
                     <div ref={surfaceRef} className="relative mx-auto min-h-[max(65vh,240px)] md:max-w-3xl lg:max-w-4xl">

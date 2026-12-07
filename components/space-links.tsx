@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { LinkColorChoices, LinkFavicon, linkColors } from "@/components/space-link-visuals";
 import { SpaceSecrets } from "@/components/space-secrets";
 
-const resourceContainer = "h-[clamp(12rem,36dvh,19rem)] rounded-bl-lg border-2 border-r-0 border-dashed border-muted-foreground/50 text-foreground shadow-md";
+const resourceContainer = "h-[clamp(12rem,36dvh,19rem)] rounded-bl-lg border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background text-foreground shadow-md dark:bg-[#1f1f1f]";
 const resourceScroll = "min-h-0 overflow-y-auto overscroll-y-contain p-3";
 
 function LinkDraft({ documentId, onDone }: {
@@ -101,7 +101,7 @@ function LinkDraft({ documentId, onDone }: {
   );
 }
 
-function ResourcePanel({ id, name, icon: Icon, open, onOpenChange, children, wideTilt = false }: {
+function ResourcePanel({ id, name, icon: Icon, open, onOpenChange, children, wideTilt = false, tucked, onHoverChange }: {
   id: string;
   name: string;
   icon: LucideIcon;
@@ -109,6 +109,8 @@ function ResourcePanel({ id, name, icon: Icon, open, onOpenChange, children, wid
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
   wideTilt?: boolean;
+  tucked: boolean;
+  onHoverChange: (hovered: boolean) => void;
 }) {
   const opener = useRef<HTMLButtonElement>(null);
   const restoreOpenerFocus = useRef(false);
@@ -128,22 +130,32 @@ function ResourcePanel({ id, name, icon: Icon, open, onOpenChange, children, wid
   }
 
   return (
-    <div className={cn("relative min-h-14 shrink-0", wideTilt ? "[--resource-tilt:-8deg]" : "[--resource-tilt:-3deg]")}>
+    <div className={cn("relative min-h-14 shrink-0 md:has-[.peer:hover]:z-30", wideTilt ? "[--resource-tilt:-8deg]" : "[--resource-tilt:-3deg]")}>
       {!open && (
         <Button ref={opener} type="button" variant="ghost" size="icon"
-          className="peer group/opener absolute right-0 top-3 z-20 h-11 w-11 justify-start rounded-none p-0 hover:bg-transparent transition-[width] duration-300 ease-out motion-reduce:transition-none md:[@media(hover:hover)]:hover:w-[3.75rem]"
+          className="peer group/opener absolute right-0 top-3 z-20 h-11 w-11 justify-end rounded-none p-0 transition-[width] duration-300 ease-out hover:bg-transparent motion-reduce:transition-none md:[@media(hover:hover)]:hover:w-[4.25rem] md:[@media(hover:hover)]:hover:justify-start"
           aria-label={`Space ${name.toLowerCase()}`} aria-controls={id} aria-expanded={false}
-          onClick={() => onOpenChange(true)}>
-          <span className="flex size-11 shrink-0 origin-top-right items-center justify-center rounded-l-xl border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background transition-transform duration-300 ease-out dark:bg-[#1f1f1f] motion-reduce:transition-none md:motion-safe:[@media(hover:hover)]:group-hover/opener:rotate-[var(--resource-tilt)]">
+          onPointerEnter={(event) => {
+            if (event.pointerType === "mouse") onHoverChange(true);
+          }}
+          onPointerLeave={() => onHoverChange(false)}
+          onClick={() => {
+            onHoverChange(false);
+            onOpenChange(true);
+          }}>
+          <span className={cn(
+            "flex size-11 shrink-0 origin-top-right items-center justify-center rounded-l-xl border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background transition-[transform,width] duration-300 ease-out dark:bg-[#1f1f1f] motion-reduce:transition-none md:motion-safe:[@media(hover:hover)]:group-hover/opener:rotate-[var(--resource-tilt)]",
+            tucked && "md:[@media(hover:hover)]:w-8",
+          )}>
             <Icon className="size-5" aria-hidden="true" />
           </span>
         </Button>
       )}
       <div className={cn(
-        "grid overflow-hidden transition-[grid-template-rows,width,margin-left] duration-300 ease-out motion-reduce:transition-none md:justify-end",
-        open ? "grid-rows-[1fr] md:w-[22.25rem]" : "grid-rows-[0fr] md:w-0 md:[@media(hover:hover)]:peer-hover:grid-rows-[3.5rem] md:[@media(hover:hover)]:peer-hover:-ml-4 md:[@media(hover:hover)]:peer-hover:w-4 md:[@media(hover:hover)]:peer-hover:[--links-peek:1rem] md:motion-safe:[@media(hover:hover)]:peer-hover:[--links-tilt:var(--resource-tilt)]",
+        "grid overflow-hidden transition-[grid-template-rows,width] duration-300 ease-out motion-reduce:transition-none md:justify-end md:overflow-visible",
+        open ? "grid-rows-[1fr] md:w-[22.25rem]" : "pointer-events-none grid-rows-[0fr] md:w-0 md:grid-rows-[3.5rem] md:[@media(hover:hover)]:peer-hover:[--links-peek:1.5rem] md:motion-safe:[@media(hover:hover)]:peer-hover:[--links-tilt:var(--resource-tilt)]",
       )}>
-        <div className="min-h-0 overflow-hidden pl-11 md:w-[22.25rem]">
+        <div className="min-h-0 overflow-hidden pl-11 md:w-[22.25rem] md:overflow-visible">
           <section id={id} ref={panel} aria-label={name} tabIndex={-1} inert={!open}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
@@ -154,11 +166,11 @@ function ResourcePanel({ id, name, icon: Icon, open, onOpenChange, children, wid
             className={cn(
               resourceContainer,
               "relative my-3 origin-top-left outline-none transition-transform duration-300 ease-out motion-reduce:transition-none",
-              open ? "translate-x-0" : "translate-x-[calc(100%_-_var(--links-peek,0px))] rotate-[var(--links-tilt,0deg)]",
+              open ? "translate-x-0" : "translate-x-full md:translate-x-[calc(100%_-_var(--links-peek,-0.5rem))] rotate-[var(--links-tilt,0deg)] before:pointer-events-none before:absolute before:-left-0.5 before:top-0 before:h-[42px] before:w-0.5 before:bg-inherit",
             )}>
             <Button type="button" variant="outline" size="icon" onClick={closePanel}
               aria-label={`Collapse space ${name.toLowerCase()}`}
-              className="absolute -left-11 -top-0.5 h-11 w-[46px] rounded-l-xl rounded-r-none border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]">
+              className={cn("absolute -left-11 -top-0.5 h-11 w-[46px] rounded-l-xl rounded-r-none border-2 border-r-0 border-dashed border-muted-foreground/50 bg-background dark:bg-[#1f1f1f]", !open && "invisible")}>
               <Icon className="size-5" aria-hidden="true" />
             </Button>
             {children}
@@ -173,6 +185,7 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
   const { vault } = useVault();
   const [linksOpen, setLinksOpen] = useState(false);
   const [secretsOpen, setSecretsOpen] = useState(false);
+  const [hovered, setHovered] = useState<"links" | "secrets" | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const restoreAddFocus = useRef(false);
   const [draftIds, setDraftIds] = useState<string[]>([]);
@@ -190,9 +203,14 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
     setDraftIds((ids) => ids.filter((draftId) => draftId !== id));
   }
 
+  function updateHover(resource: "links" | "secrets", isHovered: boolean) {
+    setHovered((current) => isHovered ? resource : current === resource ? null : current);
+  }
+
   return (
     <div className="flex shrink-0 flex-col md:items-end">
-      <ResourcePanel id="space-links" name="Links" icon={Link2} open={linksOpen} onOpenChange={(open) => {
+      <ResourcePanel id="space-links" name="Links" icon={Link2} open={linksOpen}
+        tucked={hovered === "secrets"} onHoverChange={(active) => updateHover("links", active)} onOpenChange={(open) => {
         if (!open) setPaletteLinkId(undefined);
         setLinksOpen(open);
       }}>
@@ -263,7 +281,9 @@ export function SpaceLinks({ document }: { document: LocalDocument }) {
           )}
         </div>
       </ResourcePanel>
-      <ResourcePanel id="space-secrets" name="Secrets" icon={KeyRound} open={secretsOpen} onOpenChange={setSecretsOpen} wideTilt>
+      <ResourcePanel id="space-secrets" name="Secrets" icon={KeyRound} open={secretsOpen}
+        tucked={hovered === "links"} onHoverChange={(active) => updateHover("secrets", active)}
+        onOpenChange={setSecretsOpen} wideTilt>
         <div className="flex h-full flex-col">
           <h2 className="shrink-0 px-3 pt-3 text-sm font-semibold">Secrets</h2>
           <div tabIndex={0} className={cn(resourceScroll, "flex-1")}>
