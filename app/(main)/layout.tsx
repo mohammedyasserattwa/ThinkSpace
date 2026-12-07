@@ -30,7 +30,7 @@ const MainLayout = ( {children} : {
     return ( 
     <div className="h-full flex dark:bg-[#1F1F1F]">
          <Navigation />
-         <main className="flex-1 h-full overflow-y-auto">
+         <main className="h-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
             <SearchCommand />
             {error && <p role="alert" className="bg-destructive text-destructive-foreground p-3 mt-14">Changes could not be saved: {error} Keep this window open and retry the edit.</p>}
             <p role="status" aria-live="polite" className="sr-only">{pendingWrites ? "Saving locally" : error ? "Save failed" : "Saved on this device"}</p>
