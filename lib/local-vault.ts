@@ -2,7 +2,11 @@ import { z } from "zod";
 import {
   decodeJson, decrypt, deriveKey, encodeJson, encrypt, KEY_ITERATIONS, randomSalt,
 } from "./vault-crypto";
-import { VaultDatabase, type EncryptedFile, type VaultMetadata } from "./vault-db";
+import { VaultDatabase, type EncryptedFile, type VaultMetadata, type VaultSnapshot } from "./vault-db";
+import {
+  createPinAccess, createPlatformAccess, PIN_ATTEMPT_LIMIT, REMEMBER_DURATION_MS,
+  unlockPinKey, unlockPlatformKey, validateAccess, validatePin, type VaultAccess,
+} from "./vault-access";
 import { stickyNoteSchema, type StickyNoteData } from "./sticky-notes";
 import { linkColorSchema, spaceLinkSchema, type LinkColor } from "./space-links";
 
@@ -38,10 +42,18 @@ export interface VaultState {
   documents: LocalDocument[];
   pendingWrites: number;
   error?: string;
+  accessError?: string;
+  access: {
+    pinEnabled: boolean;
+    pinAttemptsRemaining: number;
+    platformEnabled: boolean;
+    rememberedUntil?: number;
+  };
 }
 
 export const INITIAL_VAULT_STATE: VaultState = {
   status: "loading", documents: [], pendingWrites: 0,
+  access: { pinEnabled: false, pinAttemptsRemaining: PIN_ATTEMPT_LIMIT, platformEnabled: false },
 };
 
 const CHECK_VALUE = "ThinkSpace encrypted vault v1";
@@ -81,6 +93,7 @@ export class LocalVault {
   private lockTask?: Promise<void>;
   private locking = false;
   private initialization?: Promise<void>;
+  private opening = false;
 
   constructor(private readonly db = new VaultDatabase()) {}
 
@@ -105,8 +118,39 @@ export class LocalVault {
       if (!globalThis.crypto?.subtle || !globalThis.indexedDB || !navigator.locks) {
         throw new Error("This browser cannot open an encrypted vault. Use a current browser over HTTPS or localhost with local storage enabled.");
       }
-      const { metadata } = await this.db.read();
-      this.setState({ status: metadata ? "locked" : "setup" });
+      const snapshot = await this.db.read();
+      this.setState({ status: snapshot.metadata ? "loading" : "setup" });
+      this.refreshAccess(snapshot);
+      if (snapshot.metadata && snapshot.access?.remembered && !this.state.accessError) {
+        try {
+          if (snapshot.access.remembered.expiresAt <= Date.now()) {
+            await this.acquireLock();
+            try {
+              const current = await this.db.read();
+              const access = this.accessFor(current);
+              if (access.remembered && access.remembered.expiresAt <= Date.now()) {
+                delete access.remembered;
+                await this.db.write({ access });
+                this.refreshAccess({ ...current, access });
+              }
+            } finally {
+              await this.clearSecrets();
+            }
+          } else {
+            await this.open(async (current) => {
+              const access = this.accessFor(current);
+              if (!access.remembered || access.remembered.expiresAt <= Date.now()) {
+                throw new Error("Remembered access has expired. Unlock again.");
+              }
+              return access.remembered.key;
+            });
+          }
+        } catch (error) {
+          console.error("Remembered vault access failed:", error);
+          this.setState({ accessError: `Remembered unlock failed: ${message(error)} Use another unlock method.` });
+        }
+      }
+      if (snapshot.metadata && this.state.status !== "unlocked") this.setState({ status: "locked" });
     } catch (error) {
       this.setState({ status: "error", error: message(error) });
       throw error;
@@ -128,11 +172,85 @@ export class LocalVault {
     });
   }
 
-  unlock = async (passphrase: string) => {
-    if (this.key) throw new Error("The vault is already unlocked.");
-    await this.acquireLock();
+  private accessFor(snapshot: VaultSnapshot): VaultAccess {
+    if (!snapshot.metadata) throw new Error("Create the vault with a passphrase first.");
+    return snapshot.access
+      ? validateAccess(snapshot.access, snapshot.metadata.salt)
+      : { version: 1, vaultSalt: snapshot.metadata.salt };
+  }
+
+  private refreshAccess(snapshot: VaultSnapshot) {
     try {
+      const access = snapshot.metadata ? this.accessFor(snapshot) : undefined;
+      this.setState({
+        access: {
+          pinEnabled: !!access?.pin,
+          pinAttemptsRemaining: PIN_ATTEMPT_LIMIT - (access?.pin?.failedAttempts ?? 0),
+          platformEnabled: !!access?.platform,
+          rememberedUntil: access?.remembered?.expiresAt,
+        },
+        accessError: undefined,
+      });
+    } catch (error) {
+      console.error("Device unlock settings could not be read:", error);
+      this.setState({
+        access: INITIAL_VAULT_STATE.access,
+        accessError: "Device unlock settings are damaged. Use your passphrase, then forget device access in Settings.",
+      });
+    }
+  }
+
+  private async verifyKey(key: CryptoKey, metadata: VaultMetadata) {
+    this.validateMetadata(metadata);
+    if (decodeJson(await decrypt(key, metadata.check, "vault-check")) !== CHECK_VALUE) {
+      throw new Error("Invalid vault verifier.");
+    }
+  }
+
+  private async open(resolveKey: (snapshot: VaultSnapshot) => Promise<CryptoKey>, remember?: boolean) {
+    if (this.key || this.opening) throw new Error("The vault is already unlocked or opening.");
+    this.opening = true;
+    try {
+      await this.acquireLock();
       const snapshot = await this.db.read();
+      const key = await resolveKey(snapshot);
+      if (!snapshot.metadata) throw new Error("The vault metadata is missing.");
+      await this.verifyKey(key, snapshot.metadata);
+      const documents = await Promise.all(snapshot.documents.map(async (record) => {
+        const document = documentSchema.parse(
+          decodeJson(await decrypt(key, record.payload, `document:${record.id}`)),
+        );
+        if (document._id !== record.id) throw new Error("A local document failed its integrity check.");
+        return document;
+      }));
+      if (remember === true) {
+        const access = this.accessFor(snapshot);
+        access.remembered = { key, expiresAt: Date.now() + REMEMBER_DURATION_MS };
+        await this.db.write({ access });
+        snapshot.access = access;
+      } else if (remember === false && snapshot.access?.remembered) {
+        // Revoking a damaged remembered credential must not prevent recovery
+        // with the valid passphrase.
+        const access = { ...snapshot.access };
+        delete access.remembered;
+        await this.db.write({ access });
+        snapshot.access = access;
+      }
+      this.key = key;
+      this.files = snapshot.files;
+      this.locking = false;
+      this.refreshAccess(snapshot);
+      this.setState({ status: "unlocked", documents, error: undefined });
+    } catch (error) {
+      await this.clearSecrets();
+      throw error;
+    } finally {
+      this.opening = false;
+    }
+  }
+
+  unlock = (passphrase: string, remember = false) =>
+    this.open(async (snapshot) => {
       let metadata = snapshot.metadata;
       if (!metadata) {
         if (passphrase.length < 12) throw new Error("Use a passphrase with at least 12 characters.");
@@ -145,35 +263,112 @@ export class LocalVault {
           check: await encrypt(key, encodeJson(CHECK_VALUE), "vault-check"),
         };
         await this.db.write({ metadata });
-        this.key = key;
+        snapshot.metadata = metadata;
+        return key;
       } else {
         this.validateMetadata(metadata);
         const key = await deriveKey(passphrase, metadata.salt);
         try {
-          if (decodeJson(await decrypt(key, metadata.check, "vault-check")) !== CHECK_VALUE) {
-            throw new Error("Invalid vault verifier.");
-          }
+          await this.verifyKey(key, metadata);
         } catch {
           throw new Error("Incorrect passphrase or damaged vault. Your stored data has not been changed.");
         }
-        this.key = key;
+        return key;
       }
+    }, remember);
 
-      const documents = await Promise.all(snapshot.documents.map(async (record) => {
-        const document = documentSchema.parse(
-          decodeJson(await decrypt(this.requireKey(), record.payload, `document:${record.id}`)),
-        );
-        if (document._id !== record.id) throw new Error("A local document failed its integrity check.");
-        return document;
-      }));
-      this.files = snapshot.files;
-      this.locking = false;
-      this.setState({ status: "unlocked", documents, error: undefined });
-    } catch (error) {
-      await this.clearSecrets();
-      throw error;
+  unlockWithPin = (pin: string, remember = false) =>
+    this.open(async (snapshot) => {
+      validatePin(pin);
+      const access = this.accessFor(snapshot);
+      if (!access.pin) throw new Error("PIN access has not been enabled on this device.");
+      if (access.pin.failedAttempts >= PIN_ATTEMPT_LIMIT) {
+        throw new Error("PIN access is disabled. Use your passphrase or device unlock, then re-enable your PIN with your passphrase in Settings.");
+      }
+      // Consume the attempt before decrypting so reloads and interrupted attempts
+      // cannot reset the limit. The exclusive vault lock serializes all tabs.
+      access.pin.failedAttempts++;
+      await this.db.write({ access });
+      snapshot.access = access;
+      this.refreshAccess(snapshot);
+      let key: CryptoKey;
+      try {
+        key = await unlockPinKey(pin, access.pin);
+      } catch (error) {
+        if (!(error instanceof DOMException) || error.name !== "OperationError") throw error;
+        const remaining = PIN_ATTEMPT_LIMIT - access.pin.failedAttempts;
+        throw new Error(remaining
+          ? `Incorrect PIN or damaged device key. ${remaining} attempts remaining.`
+          : "PIN access is now disabled after 5 failed attempts. Use your passphrase or device unlock.");
+      }
+      if (!snapshot.metadata) throw new Error("The vault metadata is missing.");
+      await this.verifyKey(key, snapshot.metadata);
+      access.pin.failedAttempts = 0;
+      await this.db.write({ access });
+      this.refreshAccess(snapshot);
+      return key;
+    }, remember);
+
+  unlockWithPlatform = (remember = false) =>
+    this.open(async (snapshot) => {
+      const access = this.accessFor(snapshot);
+      if (!access.platform) throw new Error("Device unlock has not been enabled in this browser profile.");
+      return unlockPlatformKey(access.platform);
+    }, remember);
+
+  private async verifiedPassphrase(passphrase: string, snapshot: VaultSnapshot, extractable = false) {
+    if (!snapshot.metadata) throw new Error("The vault metadata is missing.");
+    this.validateMetadata(snapshot.metadata);
+    const key = await deriveKey(passphrase, snapshot.metadata.salt, extractable);
+    try {
+      await this.verifyKey(key, snapshot.metadata);
+    } catch {
+      throw new Error("Incorrect passphrase or damaged vault. Device access has not been changed.");
     }
-  };
+    return key;
+  }
+
+  private enroll(passphrase: string, method: "pin" | "platform", pin?: string) {
+    return this.mutate(async () => {
+      const snapshot = await this.db.read();
+      const access = this.accessFor(snapshot);
+      const key = await this.verifiedPassphrase(passphrase, snapshot, true);
+      const raw = await crypto.subtle.exportKey("raw", key);
+      try {
+        if (method === "pin") access.pin = await createPinAccess(raw, pin ?? "");
+        else access.platform = await createPlatformAccess(raw);
+        await this.db.write({ access });
+        this.refreshAccess({ ...snapshot, access });
+      } finally {
+        new Uint8Array(raw).fill(0);
+      }
+    }, false);
+  }
+
+  enablePin = (passphrase: string, pin: string) => this.enroll(passphrase, "pin", pin);
+  enablePlatform = (passphrase: string) => this.enroll(passphrase, "platform");
+
+  disableAccess = (passphrase: string, method: "pin" | "platform" | "all") => this.mutate(async () => {
+    const snapshot = await this.db.read();
+    await this.verifiedPassphrase(passphrase, snapshot);
+    if (method === "all") {
+      await this.db.write({ access: null });
+      this.refreshAccess({ ...snapshot, access: undefined });
+    } else {
+      const access = this.accessFor(snapshot);
+      delete access[method];
+      await this.db.write({ access });
+      this.refreshAccess({ ...snapshot, access });
+    }
+  }, false);
+
+  forgetRememberedAccess = () => this.mutate(async () => {
+    const snapshot = await this.db.read();
+    const access = this.accessFor(snapshot);
+    delete access.remembered;
+    await this.db.write({ access });
+    this.refreshAccess({ ...snapshot, access });
+  }, false);
 
   private validateMetadata(metadata: VaultMetadata) {
     if (
@@ -201,26 +396,47 @@ export class LocalVault {
   }
 
   lock = async () => {
+    if (this.opening) throw new Error("Wait for the vault to finish opening before locking.");
+    if (!this.key || this.locking) throw new Error("The vault is already locked or locking.");
     this.locking = true;
     await this.queue;
     if (this.state.error) {
       this.locking = false;
       throw new Error("Some changes could not be saved. Keep this window open and retry the failed edit before locking.");
     }
-    await this.clearSecrets();
+    try {
+      const snapshot = await this.db.read();
+      if (snapshot.access?.remembered) {
+        // Revocation must be persisted before reporting an explicit lock.
+        const access = { ...snapshot.access };
+        delete access.remembered;
+        await this.db.write({ access });
+        this.refreshAccess({ ...snapshot, access });
+      }
+      await this.clearSecrets();
+    } catch (error) {
+      this.locking = false;
+      throw error;
+    }
     this.setState({ status: "locked", documents: [] });
   };
 
-  private mutate<T>(operation: () => Promise<T>): Promise<T> {
+  private mutate<T>(operation: () => Promise<T>, tracksDocumentSave = true): Promise<T> {
     if (this.locking || this.state.status !== "unlocked") {
       return Promise.reject(new Error("Unlock the vault before making changes."));
     }
     this.setState({ pendingWrites: this.state.pendingWrites + 1 });
     const result = this.queue.then(operation);
     this.queue = result.then(
-      () => { this.setState({ pendingWrites: this.state.pendingWrites - 1, error: undefined }); },
+      () => { this.setState({
+        pendingWrites: this.state.pendingWrites - 1,
+        ...(tracksDocumentSave ? { error: undefined } : {}),
+      }); },
       (error: unknown) => {
-        this.setState({ pendingWrites: this.state.pendingWrites - 1, error: message(error) });
+        this.setState({
+          pendingWrites: this.state.pendingWrites - 1,
+          ...(tracksDocumentSave ? { error: message(error) } : {}),
+        });
       },
     );
     return result;
@@ -469,7 +685,10 @@ export class LocalVault {
     this.requireKey();
     if (this.state.error) throw new Error("Resolve the save error before creating a backup.");
     const snapshot = await this.db.read();
-    return JSON.stringify({ format: "thinkspace-vault", version: 1, ...snapshot }, (_key, value: unknown) => {
+    return JSON.stringify({
+      format: "thinkspace-vault", version: 1,
+      metadata: snapshot.metadata, documents: snapshot.documents, files: snapshot.files,
+    }, (_key, value: unknown) => {
       if (!(value instanceof ArrayBuffer)) return value;
       const bytes = new Uint8Array(value);
       let binary = "";

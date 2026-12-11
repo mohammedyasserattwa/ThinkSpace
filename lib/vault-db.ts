@@ -1,4 +1,5 @@
 import type { EncryptedValue } from "./vault-crypto";
+import type { VaultAccess } from "./vault-access";
 
 export interface VaultMetadata {
   version: 1;
@@ -18,12 +19,14 @@ export interface EncryptedFile extends EncryptedRecord {
 
 export interface VaultSnapshot {
   metadata?: VaultMetadata;
+  access?: VaultAccess;
   documents: EncryptedRecord[];
   files: EncryptedFile[];
 }
 
 interface Changes {
   metadata?: VaultMetadata;
+  access?: VaultAccess | null;
   documents?: EncryptedRecord[];
   files?: EncryptedFile[];
   deletedDocuments?: string[];
@@ -69,11 +72,14 @@ export class VaultDatabase {
       const tx = db.transaction(["metadata", "documents", "files"], "readonly");
       const metadata: IDBRequest<VaultMetadata | undefined> =
         tx.objectStore("metadata").get("vault");
+      const access: IDBRequest<VaultAccess | undefined> =
+        tx.objectStore("metadata").get("access");
       const documents: IDBRequest<EncryptedRecord[]> =
         tx.objectStore("documents").getAll();
       const files: IDBRequest<EncryptedFile[]> = tx.objectStore("files").getAll();
       tx.oncomplete = () => resolve({
         metadata: metadata.result,
+        access: access.result,
         documents: documents.result,
         files: files.result,
       });
@@ -90,6 +96,8 @@ export class VaultDatabase {
       tx.onabort = () => reject(tx.error ?? new Error("Unable to save the local vault."));
       tx.onerror = () => reject(tx.error ?? new Error("Unable to save the local vault."));
       if (changes.metadata) tx.objectStore("metadata").add(changes.metadata, "vault");
+      if (changes.access === null) tx.objectStore("metadata").delete("access");
+      else if (changes.access) tx.objectStore("metadata").put(changes.access, "access");
       for (const record of changes.documents ?? []) tx.objectStore("documents").put(record);
       for (const record of changes.files ?? []) tx.objectStore("files").put(record);
       for (const id of changes.deletedDocuments ?? []) tx.objectStore("documents").delete(id);

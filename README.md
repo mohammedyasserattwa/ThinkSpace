@@ -1,6 +1,6 @@
 ThinkSpace is a local-first, installable notes app. It requires no account,
 cloud database, or service credentials. Each browser profile has its own
-passphrase-protected vault.
+encrypted vault with a passphrase and optional device-specific unlock methods.
 
 ## Features
 
@@ -8,6 +8,7 @@ passphrase-protected vault.
 - **Sticky notes**: Add draggable reminders over each page's writing area.
 - **Task Management**: Organize your tasks with to-do lists, deadlines, and reminders.
 - **Local encrypted storage**: Notes, nested pages, icons, and attachments stay on your device.
+- **Flexible vault access**: Passphrase, optional 4-digit PIN, compatible Windows Hello/device unlock, and opt-in 30-day remembered access.
 - **Offline editing**: Unlock, create, search, edit, archive, and restore notes offline.
 - **Encrypted backups**: Download a backup and restore it into a new browser profile.
 - **Customization**: Customize the appearance and functionality to suit your needs.
@@ -46,8 +47,10 @@ This version starts fresh; it does not migrate existing Convex notes.
   identity. Titles, content, timestamps, icons, and attachment names/types/data
   are encrypted. Record IDs, attachment ownership IDs, counts, and KDF
   parameters are structural metadata and are not encrypted.
-- The passphrase and key are never sent to a server or saved to browser
-  storage. Reloading/closing the app requires unlocking again. Use the
+- The passphrase is never sent to a server or saved to browser storage.
+  By default the nonextractable vault key exists only in memory, and
+  reloading/closing the app requires unlocking again. Optional device access
+  stores wrapped keys or a browser-held nonextractable key as described below. Use the
   **Lock vault** button to clear decrypted state and attachment object URLs
   from the active app. Only one tab can unlock the vault at a time, preventing
   stale tabs from overwriting changes.
@@ -67,6 +70,62 @@ Backups include encrypted notes and attachments, not the passphrase/key.
 To restore, open ThinkSpace in a new browser profile or origin with no existing
 vault, select the encrypted backup on the setup screen, and unlock it with its
 original passphrase. Import never overwrites an existing vault.
+
+### Additional Unlock Methods
+
+Open **Settings > Security and unlock options** after unlocking your vault.
+Select the **PIN** or **Windows Hello** card to open just that method's settings.
+The current passphrase is requested inside the selected setup form, not as a
+global prerequisite for browsing settings. It is required to enroll, replace,
+or remove device unlock methods. Cards show each method's current status.
+Remembered access has its own status and revoke control; **Reset device access**
+opens a separate passphrase-confirmed reset that never deletes notes.
+Existing vaults need no migration or re-encryption.
+The Windows Hello enrollment button is disabled until you confirm your current
+passphrase and the browser detects a platform authenticator. Its setup panel
+explains what is missing. On Windows, configure Windows Hello under
+**Windows Settings > Accounts > Sign-in options**, then open ThinkSpace in
+Chrome or Edge on Windows. Settings uses a thin, arrow-free scrollbar with
+light/dark theme support; wheel, touch, keyboard, and thumb dragging still use
+native browser scrolling.
+
+- **4-digit PIN**: Enter and confirm exactly four ASCII digits (including leading
+  zeros). The PIN wraps the vault key using PBKDF2 and a device-held,
+  nonextractable HMAC secret. Five failed attempts disable PIN access; attempts
+  are persisted before decryption and shared across tabs/reloads. A successful
+  PIN unlock resets the count. After lockout, unlock with the passphrase or
+  device authenticator and set the PIN again using the current passphrase.
+  Passphrase unlock by itself does not reset the PIN limit. A PIN is a
+  convenience lock, **not equivalent to a strong passphrase**: someone controlling
+  the browser profile or running malicious scripts can bypass local attempt
+  limits or use its device key. Nonextractability is a Web Crypto restriction,
+  not a guarantee of hardware-backed storage or protection of a copied profile.
+- **Windows Hello / device unlock**: Uses an origin-bound WebAuthn platform
+  credential with required user verification and the **PRF extension**. A
+  PRF-derived AES key encrypts the vault key; an ordinary successful
+  authentication prompt is not enough to decrypt it. Enrollment may show two
+  verification prompts. Browser/platform PRF support is required, in addition
+  to Windows Hello or another configured platform authenticator, over HTTPS or
+  localhost. Some Windows Hello/browser combinations do not support PRF; in
+  those cases enrollment fails explicitly and the passphrase/PIN remain usable.
+  It works locally without a login server. Removing the option in ThinkSpace
+  does not remove the credential from the OS/browser credential manager.
+- **Remember me for 30 days**: Opt in on the unlock screen, using any configured
+  method. A nonextractable vault `CryptoKey` and absolute expiration are saved
+  in IndexedDB, allowing automatic unlock after reopening until expiry. This
+  intentionally removes the unlock prompt for anyone using the same browser
+  profile; use it only on a trusted, private device. Expiration is enforced on
+  reopening using the device clock, not by a server, and expired credentials
+  are removed when the app next opens. An already-open vault stays unlocked
+  until you lock it. **Lock vault**, **Forget remembered access**, or
+  **Forget all device access** revoke remembered access. Unlocking without
+  Remember me also removes any previous remembered credential.
+
+Device unlock records are separate from the vault's encrypted data. **Backups
+never contain PIN envelopes/device secrets, platform credentials, or remembered
+keys**. Restoring a backup requires its original passphrase; enroll convenience
+methods again on the new device. Forgetting all device access leaves the
+passphrase-protected vault and notes unchanged.
 
 Notes use URLs such as `/documents#document-id`. Fragment-based navigation stays
 on the cached app shell and does not send note IDs or content to the server.
@@ -114,7 +173,8 @@ separate desktop build is needed.
 - Browsers without PWA installation support can still use the website normally.
   The in-app install button only appears when the browser offers installation.
 
-The installed app opens `/documents` and asks for the local vault passphrase.
+The installed app opens `/documents` and offers the configured unlock methods
+(or opens automatically while remembered access is valid).
 The service worker caches only the **public app shell and build assets**;
 decrypted notes, attachments, and API responses are never put in Cache Storage.
 After **ThinkSpace is ready to use offline** appears, the local workspace can
@@ -152,7 +212,8 @@ npm run build
 
 Tests cover encryption/tampering, local persistence, lock/unlock, concurrent
 edits, tab exclusion, nested page/trash operations, encrypted attachments and
-backups, AI gating, and offline app-shell caching.
+backups, PIN limits, WebAuthn validation/PRF failures, remembered-access expiry
+and revocation, AI gating, and offline app-shell caching.
 
 ## Dev Container
 

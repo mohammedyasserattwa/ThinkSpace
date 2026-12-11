@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 
 import { ModeToggle } from "@/components/mode-toggle";
 import { InstallAppButton } from "@/components/install-app-button";
+import { VaultAccessSettings } from "@/components/vault-access-settings";
 import { notifyVaultError, useVault } from "@/components/providers/local-vault-provider";
 import { Button } from "@/components/ui/button";
 import { DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -34,7 +35,7 @@ export const SettingsModal = () => {
     };
     return (
         <Dialog open={settings.isOpen} onOpenChange={settings.onClose} >
-            <DialogContent>
+            <DialogContent className="settings-scrollbar max-h-[85vh] overflow-y-auto">
                 <DialogHeader className="border-b pb-3">
                     <DialogTitle>My Settings</DialogTitle>
                     <DialogDescription>Customize ThinkSpace and manage your local vault.</DialogDescription>
@@ -48,6 +49,7 @@ export const SettingsModal = () => {
                     </div>
                     <ModeToggle />
                 </div>
+                <VaultAccessSettings />
                 <div className="flex flex-col gap-y-3 border-t pt-3">
                     <Label>Desktop app</Label>
                     <p className="text-[0.8rem] text-muted-foreground">

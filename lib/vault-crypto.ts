@@ -9,7 +9,7 @@ export function randomSalt(): ArrayBuffer {
   return crypto.getRandomValues(new Uint8Array(16)).buffer;
 }
 
-export async function deriveKey(passphrase: string, salt: ArrayBuffer) {
+export async function deriveKey(passphrase: string, salt: ArrayBuffer, extractable = false) {
   const material = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(passphrase),
@@ -21,7 +21,7 @@ export async function deriveKey(passphrase: string, salt: ArrayBuffer) {
     { name: "PBKDF2", hash: "SHA-256", iterations: KEY_ITERATIONS, salt },
     material,
     { name: "AES-GCM", length: 256 },
-    false,
+    extractable,
     ["encrypt", "decrypt"],
   );
 }
